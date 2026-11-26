@@ -445,6 +445,14 @@ def initialize_database():
                 "ALTER TABLE firebase_identities "
                 "ADD COLUMN linked_password_hash TEXT"
             )
+            firebase_columns.add("linked_password_hash")
+
+        if "linked_at" not in firebase_columns:
+            _exec(
+                conn,
+                "ALTER TABLE firebase_identities "
+                "ADD COLUMN linked_at TEXT"
+            )
         # 7B. USER PERMISSIONS
         _exec(conn, """
             CREATE TABLE IF NOT EXISTS user_permissions (
