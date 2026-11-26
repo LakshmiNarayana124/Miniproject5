@@ -423,6 +423,28 @@ def initialize_database():
             )
         """)
 
+        # MIGRATE FIREBASE IDENTITY TABLE (existing databases)
+        if _USE_POSTGRES:
+            firebase_columns = {
+                r["column_name"]
+                for r in _fetchall(conn, """
+                    SELECT column_name
+                    FROM information_schema.columns
+                    WHERE table_name = 'firebase_identities'
+                      AND table_schema = 'public'
+                """)
+            }
+        else:
+            cur = conn.cursor()
+            cur.execute("PRAGMA table_info(firebase_identities)")
+            firebase_columns = {row["name"] for row in cur.fetchall()}
+
+        if "linked_password_hash" not in firebase_columns:
+            _exec(
+                conn,
+                "ALTER TABLE firebase_identities "
+                "ADD COLUMN linked_password_hash TEXT"
+            )
         # 7B. USER PERMISSIONS
         _exec(conn, """
             CREATE TABLE IF NOT EXISTS user_permissions (
