@@ -402,7 +402,7 @@ def get_session_version(user_id):
               AND is_deleted = 0
         """, (user_id,)).fetchone()
 
-        return row["session_version"] if row else None
+        return int(row["session_version"] or 0) if row else None
 
     finally:
         connection.close()
