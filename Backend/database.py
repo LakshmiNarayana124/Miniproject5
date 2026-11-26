@@ -399,7 +399,31 @@ def initialize_database():
                 )
             """)
 
-        # 7A. USER PERMISSIONS
+
+        # 7A. FIREBASE IDENTITY LINKS
+        _exec(conn, """
+            CREATE TABLE IF NOT EXISTS firebase_identities (
+                id SERIAL PRIMARY KEY,
+                firebase_uid TEXT NOT NULL UNIQUE,
+                user_id INTEGER NOT NULL UNIQUE,
+                linked_password_hash TEXT NOT NULL,
+                linked_at TEXT NOT NULL,
+                FOREIGN KEY (user_id)
+                    REFERENCES users(id) ON DELETE CASCADE
+            )
+        """ if _USE_POSTGRES else """
+            CREATE TABLE IF NOT EXISTS firebase_identities (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                firebase_uid TEXT NOT NULL UNIQUE,
+                user_id INTEGER NOT NULL UNIQUE,
+                linked_password_hash TEXT NOT NULL,
+                linked_at TEXT NOT NULL,
+                FOREIGN KEY (user_id)
+                    REFERENCES users(id) ON DELETE CASCADE
+            )
+        """)
+
+        # 7B. USER PERMISSIONS
         _exec(conn, """
             CREATE TABLE IF NOT EXISTS user_permissions (
                 id SERIAL PRIMARY KEY,
@@ -1148,6 +1172,92 @@ def create_user(username, full_name, password_hash, role):
         raise
     finally:
         conn.close()
+
+
+
+
+def get_firebase_identity(firebase_uid):
+    """Return a Firebase identity joined to its current local account."""
+    if not isinstance(firebase_uid, str) or not firebase_uid.strip():
+        return None
+
+    conn = get_connection()
+    try:
+        return _fetchone(conn, """
+            SELECT fi.firebase_uid, fi.user_id,
+                   fi.linked_password_hash, fi.linked_at,
+                   u.username, u.full_name, u.password_hash,
+                   u.role, u.is_active, u.is_deleted,
+                   u.session_version
+            FROM firebase_identities fi
+            JOIN users u ON u.id = fi.user_id
+            WHERE fi.firebase_uid = %s
+        """, (firebase_uid.strip(),))
+    finally:
+        conn.close()
+
+
+def get_firebase_identity_user(firebase_uid):
+    """Return the local user ID linked to a Firebase UID, if any."""
+    identity = get_firebase_identity(firebase_uid)
+    return identity["user_id"] if identity else None
+
+
+def link_firebase_identity(firebase_uid, user_id, password_hash):
+    """Create or refresh a verified Firebase-to-local-account link."""
+    if not isinstance(firebase_uid, str) or not firebase_uid.strip():
+        raise ValueError("Firebase UID is required.")
+    if not isinstance(password_hash, str) or not password_hash:
+        raise ValueError("A password hash snapshot is required.")
+
+    firebase_uid = firebase_uid.strip()
+    conn = get_connection()
+    try:
+        _begin_transaction(conn)
+
+        by_uid = _fetchone(conn, """
+            SELECT firebase_uid, user_id
+            FROM firebase_identities
+            WHERE firebase_uid = %s
+        """, (firebase_uid,))
+
+        by_user = _fetchone(conn, """
+            SELECT firebase_uid, user_id
+            FROM firebase_identities
+            WHERE user_id = %s
+        """, (user_id,))
+
+        if by_uid and int(by_uid["user_id"]) != int(user_id):
+            raise ValueError("This Firebase identity is already linked to another account.")
+
+        if by_user and by_user["firebase_uid"] != firebase_uid:
+            raise ValueError("This account is already linked to another Firebase identity.")
+
+        timestamp = current_timestamp()
+
+        if by_uid:
+            _exec(conn, """
+                UPDATE firebase_identities
+                SET linked_password_hash = %s,
+                    linked_at = %s
+                WHERE firebase_uid = %s AND user_id = %s
+            """, (password_hash, timestamp, firebase_uid, user_id))
+        else:
+            _exec(conn, """
+                INSERT INTO firebase_identities (
+                    firebase_uid, user_id,
+                    linked_password_hash, linked_at
+                ) VALUES (%s, %s, %s, %s)
+            """, (firebase_uid, user_id, password_hash, timestamp))
+
+        conn.commit()
+        return True
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
 
 
 def get_user_by_username(username):
