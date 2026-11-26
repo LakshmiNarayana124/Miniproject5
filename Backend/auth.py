@@ -40,6 +40,9 @@ from database import (
     create_user,
     get_user_by_username,
     get_user_by_id,
+    get_firebase_identity,
+    get_firebase_identity_user,
+    link_firebase_identity,
     get_all_users,
     update_last_login,
     get_connection,
@@ -343,11 +346,18 @@ def _enforce_rate_limit(
     key = _rate_limit_key(action, request, subject)
     scope, subject_hash = _split_rate_limit_key(key)
 
-    allowed = check_rate_limit(
+    rate_limit_result = check_rate_limit(
         scope,
         subject_hash,
         max_attempts=max_attempts,
         window_seconds=window_seconds,
+    )
+
+    # The security store returns a result dictionary.
+    allowed = (
+        rate_limit_result.get("allowed", False)
+        if isinstance(rate_limit_result, dict)
+        else bool(rate_limit_result)
     )
 
     if not allowed:
@@ -1987,12 +1997,15 @@ async def refresh_token(current_user=Depends(get_current_user)):
 class FirebaseLoginRequest(BaseModel):
     id_token: str
     requested_role: str = Field(default="OPERATOR")
+    admin_username: str | None = Field(default=None, max_length=100)
+    admin_password: str | None = Field(default=None, max_length=128)
 
 
 def _verify_firebase_token(id_token: str) -> dict:
     """Verify a Firebase ID token using Google's public X.509 certs."""
     import urllib.request
-    import urllib.error
+    from cryptography import x509
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
     FIREBASE_PROJECT_ID = os.environ.get("FIREBASE_PROJECT_ID", "")
     if not FIREBASE_PROJECT_ID:
@@ -2004,6 +2017,18 @@ def _verify_firebase_token(id_token: str) -> dict:
     CERTS_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com"
 
     try:
+        header = jwt.get_unverified_header(id_token)
+        kid = header.get("kid")
+
+        if header.get("alg") != "RS256" or not kid:
+            raise ValueError("Invalid Firebase token header.")
+    except Exception:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid Firebase ID token header.",
+        )
+
+    try:
         with urllib.request.urlopen(CERTS_URL, timeout=15) as resp:
             certs = json.loads(resp.read().decode())
     except Exception:
@@ -2012,110 +2037,194 @@ def _verify_firebase_token(id_token: str) -> dict:
             detail="Could not reach Google's certificate endpoint. Try again shortly.",
         )
 
-    last_error = None
-    for kid, cert_pem in certs.items():
-        try:
-            from cryptography import x509
-            from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-            cert_obj = x509.load_pem_x509_certificate(cert_pem.encode())
-            pub_key = cert_obj.public_key().public_bytes(Encoding.PEM, PublicFormat.SubjectPublicKeyInfo)
+    cert_pem = certs.get(kid)
+    if not cert_pem:
+        raise HTTPException(
+            status_code=401,
+            detail="Firebase signing certificate not found.",
+        )
 
-            payload = jwt.decode(
-                id_token,
-                pub_key,
-                algorithms=["RS256"],
-                audience=FIREBASE_PROJECT_ID,
-                issuer=f"https://securetoken.google.com/{FIREBASE_PROJECT_ID}",
-                options={"verify_exp": True},
-            )
-            return payload
-        except Exception as e:
-            last_error = e
-            continue
-
-    # Fallback: try without cryptography (pure jwt RS256)
     try:
-        import base64
-        header_b64 = id_token.split(".")[0]
-        header_b64 += "=" * (-len(header_b64) % 4)
-        header = json.loads(base64.urlsafe_b64decode(header_b64))
-        kid = header.get("kid")
-        if kid and kid in certs:
-            payload = jwt.decode(
-                id_token,
-                certs[kid],
-                algorithms=["RS256"],
-                audience=FIREBASE_PROJECT_ID,
-                issuer=f"https://securetoken.google.com/{FIREBASE_PROJECT_ID}",
-            )
-            return payload
+        cert_obj = x509.load_pem_x509_certificate(cert_pem.encode())
+        public_key = cert_obj.public_key().public_bytes(
+            Encoding.PEM,
+            PublicFormat.SubjectPublicKeyInfo,
+        )
+
+        payload = jwt.decode(
+            id_token,
+            public_key,
+            algorithms=["RS256"],
+            audience=FIREBASE_PROJECT_ID,
+            issuer=f"https://securetoken.google.com/{FIREBASE_PROJECT_ID}",
+            options={"verify_exp": True},
+        )
+
+        return payload
+
+    except HTTPException:
+        raise
     except Exception as e:
-        last_error = e
-
-    raise HTTPException(
-        status_code=401,
-        detail=f"Firebase ID token verification failed: {last_error}",
-    )
-
+        raise HTTPException(
+            status_code=401,
+            detail=f"Firebase ID token verification failed: {type(e).__name__}: {e}",
+        )
 
 @auth_router.post("/firebase-login")
 async def firebase_login(request: FirebaseLoginRequest, http_request: Request):
-    """Exchange a Firebase ID token for an IntelliWatch JWT session."""
+    """Verify Google identity and enforce local-account role/linking rules."""
     rate_key = _enforce_rate_limit(
         "firebase_login",
         http_request,
         request.id_token[:16],
-        max_attempts=10,
+        max_attempts=5,
         window_seconds=300,
     )
 
     payload = _verify_firebase_token(request.id_token)
 
-    uid        = payload.get("user_id") or payload.get("sub", "")
-    email      = payload.get("email", "")
-    name       = payload.get("name", "") or payload.get("email", uid)
-    provider   = list((payload.get("firebase", {}).get("identities") or {}).keys())
-    is_phone   = "phone" in str(provider)
+    uid = str(payload.get("user_id") or payload.get("sub") or "").strip()
+    email = str(payload.get("email") or "").strip().lower()
+    name = str(payload.get("name") or email or uid).strip()
+    firebase_claims = payload.get("firebase") or {}
+    provider = str(firebase_claims.get("sign_in_provider") or "").strip()
 
-    # Derive a stable username from email or phone UID
-    if email:
-        username_base = email.split("@")[0].replace(".", "_").replace("+", "_").lower()[:30]
-    else:
-        username_base = f"fb_{uid[:12]}"
+    if not uid:
+        raise HTTPException(status_code=401, detail="Firebase identity is missing.")
+    if payload.get("email_verified") is not True:
+        raise HTTPException(status_code=403, detail="A verified Google email is required.")
+    if provider != "google.com":
+        raise HTTPException(status_code=403, detail="Only verified Google sign-in is accepted.")
+    if not email or "@" not in email:
+        raise HTTPException(status_code=401, detail="A valid Google email is required.")
 
-    # Ensure role is valid
-    allowed_roles = {"OPERATOR", "MAINTENANCE_ENGINEER"}
-    requested_role = request.requested_role.upper()
-    if requested_role not in allowed_roles:
-        requested_role = "OPERATOR"
+    requested_role = str(request.requested_role or "").strip().upper()
+    if requested_role not in {"ADMIN", "OPERATOR", "MAINTENANCE_ENGINEER"}:
+        raise HTTPException(status_code=400, detail="Invalid requested role.")
 
-    # Find or create the user
-    existing = get_user_by_username(username_base)
+    identity = get_firebase_identity(uid)
+    user = None
 
-    if existing:
-        user = existing
-    else:
-        try:
-            user_id = create_user(
-                username=username_base,
-                full_name=name or username_base,
-                password_hash=hash_password(secrets.token_hex(32)),
-                role=requested_role,
+    if requested_role == "ADMIN":
+        # An admin can only be reached through an existing UID link or an
+        # explicit local-admin credential check. Google identity alone is not
+        # an administrator authorization factor.
+        if identity:
+            user = get_user_by_username(identity["username"])
+            if not user:
+                raise HTTPException(status_code=403, detail="Linked account no longer exists.")
+            if user.get("role") != "ADMIN":
+                raise HTTPException(status_code=403, detail="This Google identity is not linked to an administrator.")
+            if not user.get("is_active") or user.get("is_deleted"):
+                raise HTTPException(status_code=403, detail="Account is inactive.")
+
+            password_snapshot_matches = (
+                identity.get("linked_password_hash") == user.get("password_hash")
             )
-            user = get_user_by_id(user_id)
-        except Exception:
-            # Username collision — append uid suffix
-            username_base = f"{username_base}_{uid[:6]}"
-            user_id = create_user(
-                username=username_base,
-                full_name=name or username_base,
-                password_hash=hash_password(secrets.token_hex(32)),
-                role=requested_role,
-            )
-            user = get_user_by_id(user_id)
+            if not password_snapshot_matches:
+                if not request.admin_username or not request.admin_password:
+                    raise HTTPException(
+                        status_code=403,
+                        detail={
+                            "code": "ADMIN_LINK_REQUIRED",
+                            "message": "Administrator password changed. Re-authenticate to relink Google.",
+                        },
+                    )
+                if (
+                    request.admin_username.strip().lower() != user["username"].lower()
+                    or not verify_password(request.admin_password, user.get("password_hash"))
+                ):
+                    _record_failure(rate_key)
+                    raise HTTPException(status_code=401, detail="Invalid administrator credentials.")
+                link_firebase_identity(uid, user["id"], user["password_hash"])
+        else:
+            if not request.admin_username or not request.admin_password:
+                raise HTTPException(
+                    status_code=403,
+                    detail={
+                        "code": "ADMIN_LINK_REQUIRED",
+                        "message": "Link Google to an existing administrator using local credentials.",
+                    },
+                )
 
-    if not user or not user.get("is_active"):
+            candidate = get_user_by_username(request.admin_username.strip())
+            if (
+                not candidate
+                or candidate.get("role") != "ADMIN"
+                or not candidate.get("is_active")
+                or candidate.get("is_deleted")
+                or not verify_password(request.admin_password, candidate.get("password_hash"))
+            ):
+                _record_failure(rate_key)
+                raise HTTPException(status_code=401, detail="Invalid administrator credentials.")
+
+            try:
+                link_firebase_identity(uid, candidate["id"], candidate["password_hash"])
+            except ValueError:
+                raise HTTPException(
+                    status_code=409,
+                    detail="This administrator account or Google identity is already linked elsewhere.",
+                )
+            user = candidate
+
+        if user.get("role") != "ADMIN":
+            raise HTTPException(status_code=403, detail="Administrator role required.")
+
+    else:
+        # Non-admin accounts are provisioned only as the explicitly requested
+        # role. Existing local accounts cannot be elevated or role-switched.
+        if identity:
+            user = get_user_by_username(identity["username"])
+            if not user:
+                raise HTTPException(status_code=403, detail="Linked account no longer exists.")
+            if user.get("role") != requested_role:
+                raise HTTPException(status_code=403, detail="Requested role does not match the linked account.")
+            if not user.get("is_active") or user.get("is_deleted"):
+                raise HTTPException(status_code=403, detail="Account is inactive.")
+        else:
+            username_base = email.split("@", 1)[0]
+            username_base = username_base.replace(".", "_").replace("+", "_").lower()[:30]
+            username_base = username_base or f"fb_{uid[:12]}"
+
+            user = get_user_by_username(username_base)
+            if user:
+                # Never link an unlinked Google identity to an existing local
+                # account based only on a matching email-derived username.
+                raise HTTPException(
+                    status_code=409,
+                    detail="An account with this username already exists. Sign in with your local credentials first.",
+                )
+            else:
+                try:
+                    create_user(
+                        username=username_base,
+                        full_name=name or username_base,
+                        password_hash=hash_password(secrets.token_urlsafe(32)),
+                        role=requested_role,
+                    )
+                    user = get_user_by_username(username_base)
+                except Exception:
+                    # Fail closed. Never link a Google identity to an account
+                    # created by another registration attempt.
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Could not safely create the account. Please try again.",
+                    )
+
+            if not user:
+                raise HTTPException(status_code=500, detail="Account creation did not complete.")
+
+            try:
+                link_firebase_identity(uid, user["id"], user["password_hash"])
+            except ValueError:
+                raise HTTPException(status_code=409, detail="Google identity is already linked.")
+
+    if not user or not user.get("is_active") or user.get("is_deleted"):
         raise HTTPException(status_code=403, detail="Account is inactive.")
+
+    effective_role = user["role"]
+    if effective_role != requested_role:
+        raise HTTPException(status_code=403, detail="Requested role does not match the account role.")
 
     _clear_failures(rate_key)
     update_last_login(user["id"])
@@ -2124,23 +2233,22 @@ async def firebase_login(request: FirebaseLoginRequest, http_request: Request):
         "FIREBASE_LOGIN",
         actor=user["username"],
         target=user["id"],
-        details={"provider": provider, "uid": uid, "role": requested_role},
+        details={"provider": provider, "uid": uid, "role": effective_role},
     )
 
     return {
-        "access_token": create_access_token(user, requested_role),
+        "access_token": create_access_token(user, effective_role),
         "token_type": "bearer",
         "expires_in": ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         "user_id": user["id"],
         "username": user["username"],
         "full_name": user["full_name"],
-        "role": requested_role,
+        "role": effective_role,
         "account_role": user["role"],
         "is_restricted_session": False,
     }
 
 
-# =========================================================
 # PUBLIC SELF-REGISTRATION
 # =========================================================
 
