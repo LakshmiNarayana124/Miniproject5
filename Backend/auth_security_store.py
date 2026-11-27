@@ -356,15 +356,15 @@ def revoke_user_tokens(user_id, token_type=None):
 # =========================================================
 
 def increment_session_version(user_id):
-    connection = _connect()
+    from database import get_connection, _exec, _fetchone
+
+    connection = get_connection()
 
     try:
-        connection.execute("BEGIN IMMEDIATE")
-
-        cursor = connection.execute("""
+        cursor = _exec(connection, """
             UPDATE users
-            SET session_version = session_version + 1
-            WHERE id = ?
+            SET session_version = COALESCE(session_version, 0) + 1
+            WHERE id = %s
               AND is_active = 1
               AND is_deleted = 0
         """, (user_id,))
@@ -373,14 +373,14 @@ def increment_session_version(user_id):
             connection.rollback()
             return None
 
-        row = connection.execute("""
+        row = _fetchone(connection, """
             SELECT session_version
             FROM users
-            WHERE id = ?
-        """, (user_id,)).fetchone()
+            WHERE id = %s
+        """, (user_id,))
 
         connection.commit()
-        return row["session_version"]
+        return int(row["session_version"] or 0) if row else None
 
     except Exception:
         connection.rollback()
@@ -391,21 +391,22 @@ def increment_session_version(user_id):
 
 
 def get_session_version(user_id):
-    connection = _connect()
+    from database import get_connection, _fetchone
+
+    connection = get_connection()
 
     try:
-        row = connection.execute("""
-            SELECT session_version
+        row = _fetchone(connection, """
+            SELECT COALESCE(session_version, 0) AS session_version
             FROM users
-            WHERE id = ?
-              AND is_active = 1
-              AND is_deleted = 0
-        """, (user_id,)).fetchone()
+            WHERE id = %s
+        """, (user_id,))
 
         return int(row["session_version"] or 0) if row else None
 
     finally:
         connection.close()
+
 
 
 # =========================================================
