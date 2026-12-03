@@ -59,6 +59,9 @@ from database import (
     queue_control_signal,
     get_queued_signals,
     mark_signal_delivered,
+    delete_queued_signal,
+    acknowledge_control_signal_and_supersede_older,
+    delete_control_signals_through,
 )
 
 
@@ -617,6 +620,9 @@ class IoTIntegrationLayer:
         self._capabilities: Dict[str, Set[str]] = {}
         self._credentials: Dict[str, str] = {}
         self._authenticated: Dict[str, bool] = {}
+        # Serialize command send/queue/replay per device so an older replay
+        # cannot race a newer state transition in this process.
+        self._device_control_locks: Dict[str, threading.RLock] = {}
 
         self._last_known_state: Dict[str, Any] = {}
         self._last_heartbeat: Dict[str, float] = {}
@@ -1296,6 +1302,12 @@ class IoTIntegrationLayer:
 
     @staticmethod
     def _ack_was_delivered(ack: Any) -> bool:
+        """Accept only explicit transport/device success acknowledgements.
+
+        SENT means the transport accepted/transmitted the command; it is not
+        proof of physical equipment movement. GPIO_COMMAND_ISSUED likewise
+        means the output write completed, not that the load physically stopped.
+        """
         if ack is None:
             return False
 
@@ -1303,11 +1315,20 @@ class IoTIntegrationLayer:
             getattr(ack, "equipment_state", "")
         ).strip().upper()
 
-        return not (
-            state == "DISCONNECTED"
-            or state.startswith("ERROR")
-            or state in {"FAILED", "REJECTED"}
-        )
+        if state in {
+            "DELIVERED", "ACKNOWLEDGED", "SUCCESS", "OK",
+        }:
+            return True
+
+        return state.startswith("GPIO_COMMAND_ISSUED:")
+
+    def _control_lock_for(self, device_id: str) -> threading.RLock:
+        with self._lock:
+            lock = self._device_control_locks.get(device_id)
+            if lock is None:
+                lock = threading.RLock()
+                self._device_control_locks[device_id] = lock
+            return lock
 
     def relay(
         self,
@@ -1335,40 +1356,98 @@ class IoTIntegrationLayer:
         delivered_any = False
 
         for target_id in targets:
-            with self._lock:
-                device = self._devices.get(target_id)
+            # This lock serializes direct commands and reconnect replay within
+            # this process. Database row IDs protect newer cross-process queue
+            # entries from being removed by completion of this send.
+            with self._control_lock_for(target_id):
+                with self._lock:
+                    device = self._devices.get(target_id)
 
-            if device is None:
-                continue
+                if device is None:
+                    continue
 
-            if not self._is_authenticated(target_id):
-                logger.warning(
-                    "Control relay rejected for unauthenticated device '%s'.",
-                    target_id,
-                )
-                continue
-
-            try:
-                ack = device.send_command(intent)
-
-                if self._ack_was_delivered(ack):
-                    delivered_any = True
-                else:
-                    self._queue_signal(
+                if not self._is_authenticated(target_id):
+                    logger.warning(
+                        "Control relay rejected for unauthenticated device '%s'.",
                         target_id,
-                        intent,
                     )
+                    continue
 
-            except Exception:
-                logger.exception(
-                    "Control relay failed for '%s'.",
-                    target_id,
-                )
+                try:
+                    queue_snapshot_ok = True
+                    try:
+                        pending_before_send = get_queued_signals(
+                            target_id,
+                            undelivered_only=True,
+                        )
+                    except Exception:
+                        queue_snapshot_ok = False
+                        pending_before_send = []
+                        logger.exception(
+                            "Could not snapshot pending queue for '%s'.",
+                            target_id,
+                        )
+                        # Without a queue snapshot, RUN/DE_RATE could overtake
+                        # an older pending SHUTDOWN (or be replayed after it).
+                        # SHUTDOWN remains the fail-safe exception and is sent
+                        # immediately even when queue inspection is unavailable.
+                        if intent != "SHUTDOWN":
+                            continue
 
-                self._queue_signal(
-                    target_id,
-                    intent,
-                )
+                    ack = device.send_command(intent)
+
+                    if self._ack_was_delivered(ack):
+                        delivered_any = True
+                        if not queue_snapshot_ok and intent == "SHUTDOWN":
+                            # Persist SHUTDOWN as the latest desired state so
+                            # older queued RUN/DE_RATE cannot replay afterward.
+                            # Persistence can still fail if the database is down.
+                            self._queue_signal(target_id, "SHUTDOWN")
+                        # Acknowledge only rows observed before this command.
+                        # A concurrent newer insertion has a different ID and
+                        # remains pending rather than being erased.
+                        for queued_item in pending_before_send:
+                            queue_id = queued_item.get("id")
+                            if queue_id is None:
+                                continue
+                            try:
+                                mark_signal_delivered(queue_id)
+                            except Exception:
+                                logger.exception(
+                                    "Could not acknowledge superseded queue row %s for '%s'.",
+                                    queue_id,
+                                    target_id,
+                                )
+                    else:
+                        state = str(
+                            getattr(ack, "equipment_state", "")
+                        ).strip().upper()
+                        if state == "SHADOW_ONLY":
+                            logger.error(
+                                "Device '%s' is in shadow mode; %s was not sent to GPIO.",
+                                target_id,
+                                intent,
+                            )
+                            for queued_item in pending_before_send:
+                                queue_id = queued_item.get("id")
+                                if queue_id is not None:
+                                    try:
+                                        delete_queued_signal(queue_id)
+                                    except Exception:
+                                        logger.exception(
+                                            "Could not remove obsolete queue row %s for shadow device '%s'.",
+                                            queue_id,
+                                            target_id,
+                                        )
+                        else:
+                            self._queue_signal(target_id, intent)
+
+                except Exception:
+                    logger.exception(
+                        "Control relay failed for '%s'.",
+                        target_id,
+                    )
+                    self._queue_signal(target_id, intent)
 
         return delivered_any
 
@@ -1495,25 +1574,31 @@ class IoTIntegrationLayer:
         if not self._is_authenticated(device_id):
             return
 
-        try:
-            queued = get_queued_signals(
-                device_id,
-                undelivered_only=True,
-            )
-        except Exception:
-            logger.exception(
-                "Could not retrieve queued signals for '%s'.",
-                device_id,
-            )
-            return
+        # Serialize replay with fresh commands. Only the newest desired state
+        # is sent; legacy older pending rows are cleared after that send.
+        with self._control_lock_for(device_id):
+            try:
+                queued = get_queued_signals(
+                    device_id,
+                    undelivered_only=True,
+                )
+            except Exception:
+                logger.exception(
+                    "Could not retrieve queued signals for '%s'.",
+                    device_id,
+                )
+                return
 
-        with self._lock:
-            device = self._devices.get(device_id)
+            if not queued:
+                return
 
-        if device is None:
-            return
+            with self._lock:
+                device = self._devices.get(device_id)
 
-        for item in queued:
+            if device is None:
+                return
+
+            item = queued[0]
             queued_at = item.get("queued_at")
 
             if queued_at:
@@ -1528,38 +1613,61 @@ class IoTIntegrationLayer:
 
                     if age_seconds > self.queue_retention_window_s:
                         logger.info(
-                            "Expired queued signal %s for '%s'.",
+                            "Latest queued signal %s for '%s' expired; "
+                            "older states will not be replayed.",
                             item.get("id"),
                             device_id,
                         )
-                        continue
+                        delete_control_signals_through(
+                            device_id, item.get("id")
+                        )
+                        return
 
                 except (ValueError, TypeError):
                     logger.warning(
-                        "Could not verify queue age for signal %s.",
+                        "Could not verify queue age for latest signal %s; "
+                        "older states will not be replayed.",
                         item.get("id"),
                     )
-                    continue
+                    delete_control_signals_through(
+                        device_id, item.get("id")
+                    )
+                    return
 
             try:
                 ack = device.send_command(item["intent"])
 
                 if not self._ack_was_delivered(ack):
+                    state = str(
+                        getattr(ack, "equipment_state", "")
+                    ).strip().upper()
+                    if state == "SHADOW_ONLY":
+                        logger.error(
+                            "Device '%s' remains in shadow mode; clearing "
+                            "pending commands that cannot be physically issued.",
+                            device_id,
+                        )
+                        delete_control_signals_through(
+                            device_id, item.get("id")
+                        )
+                        return
                     logger.warning(
-                        "Queued signal %s was not confirmed by '%s'.",
+                        "Latest queued signal %s was not confirmed by '%s'; "
+                        "no older command will be replayed.",
                         item.get("id"),
                         device_id,
                     )
-                    break
+                    return
 
-                mark_signal_delivered(item["id"])
+                acknowledge_control_signal_and_supersede_older(
+                    device_id, item.get("id")
+                )
 
             except Exception:
                 logger.exception(
                     "Queued signal delivery failed for '%s'.",
                     device_id,
                 )
-                break
 
     # --------------------------------------------------------
     # HEARTBEAT

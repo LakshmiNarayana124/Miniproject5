@@ -458,12 +458,15 @@ def load_calibration(
 
     try:
 
-        rows = conn.execute("""
+        rows = database._fetchall(
+            conn,
+            """
             SELECT detail_json, timestamp
             FROM audit_entries
             WHERE category = 'calibration'
             ORDER BY timestamp DESC
-        """).fetchall()
+            """
+        )
 
         for row in rows:
 

@@ -134,13 +134,17 @@ def get_accuracy_trend(family: str):
     """Return accuracy trend rows for a model family (Req 8.5)."""
     conn = database.get_connection()
     try:
-        rows = conn.execute("""
+        rows = database._fetchall(
+            conn,
+            """
             SELECT at.f1_score, at.measured_at
             FROM accuracy_trend at
             JOIN ml_models m ON at.model_id = m.id
-            WHERE m.family = ?
+            WHERE m.family = %s
             ORDER BY at.measured_at ASC
-        """, (family,)).fetchall()
+            """,
+            (family,)
+        )
         return [{"f1_score": r["f1_score"], "measured_at": r["measured_at"]} for r in rows]
     finally:
         conn.close()

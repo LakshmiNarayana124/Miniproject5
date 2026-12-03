@@ -1761,9 +1761,41 @@ def update_edge_device_status(device_id, status,
 # CONTROL SIGNAL QUEUE
 # =====================================================
 
+def _lock_control_queue_device(conn, device_id):
+    """Serialize queue mutations for one device across database workers."""
+    if _USE_POSTGRES:
+        # hashtext collisions only serialize unrelated devices; they do not
+        # weaken correctness. The lock is released with this transaction.
+        _exec(
+            conn,
+            "SELECT pg_advisory_xact_lock(hashtext(%s))",
+            (str(device_id),),
+        )
+    else:
+        _begin_transaction(conn)
+
+
 def queue_control_signal(device_id, intent, priority):
+    """Persist only the latest undelivered desired state for a device.
+
+    Control intents are state-setting commands, not a FIFO of actions. Keeping
+    an older RUN/DE_RATE after a newer SHUTDOWN could reverse the safety state
+    during reconnect replay, so replacement and insertion share one transaction.
+    """
     conn = get_connection()
     try:
+        # Serialize desired-state replacement across workers. SQLite obtains
+        # its write reservation immediately; PostgreSQL uses a transaction-
+        # scoped advisory lock keyed by device ID.
+        _lock_control_queue_device(conn, device_id)
+        _exec(
+            conn,
+            """
+                DELETE FROM control_signal_queue
+                WHERE device_id = %s AND delivered_at IS NULL
+            """,
+            (device_id,),
+        )
         params = (device_id, intent, priority, current_timestamp())
         if _USE_POSTGRES:
             cur = _exec(conn, """
@@ -1797,19 +1829,116 @@ def get_queued_signals(device_id, undelivered_only=True):
         """
         if undelivered_only:
             query += " AND delivered_at IS NULL"
-        query += " ORDER BY priority DESC, queued_at ASC, id ASC"
+        # Newest desired state wins. Priority must never reorder state-setting
+        # commands because an older high-priority command can undo a newer one.
+        query += " ORDER BY id DESC"
         return _fetchall(conn, query, (device_id,))
     finally:
         conn.close()
 
 
+def clear_queued_signals(device_id):
+    """Remove all pending desired-state commands after a newer state is sent."""
+    conn = get_connection()
+    try:
+        cur = _exec(
+            conn,
+            """
+                DELETE FROM control_signal_queue
+                WHERE device_id = %s AND delivered_at IS NULL
+            """,
+            (device_id,),
+        )
+        conn.commit()
+        return cur.rowcount
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def acknowledge_control_signal_and_supersede_older(device_id, queue_id):
+    """Acknowledge one replayed state and retire legacy older pending states.
+
+    The device-scoped transaction lock makes the acknowledgement and cleanup
+    atomic with queue replacement. Rows newer than queue_id are never touched.
+    """
+    conn = get_connection()
+    try:
+        _lock_control_queue_device(conn, device_id)
+        cur = _exec(conn, """
+            UPDATE control_signal_queue
+            SET delivered_at = %s
+            WHERE id = %s AND device_id = %s AND delivered_at IS NULL
+        """, (current_timestamp(), queue_id, device_id))
+        acknowledged = cur.rowcount > 0
+        if acknowledged:
+            _exec(conn, """
+                DELETE FROM control_signal_queue
+                WHERE device_id = %s
+                  AND delivered_at IS NULL
+                  AND id < %s
+            """, (device_id, queue_id))
+        conn.commit()
+        return acknowledged
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def delete_control_signals_through(device_id, queue_id):
+    """Retire a selected unusable state and older pending states atomically.
+
+    This prevents an expired or shadow-only newest state from exposing an
+    obsolete RUN/DE_RATE row on a later reconnect. Newer IDs are preserved.
+    """
+    conn = get_connection()
+    try:
+        _lock_control_queue_device(conn, device_id)
+        cur = _exec(conn, """
+            DELETE FROM control_signal_queue
+            WHERE device_id = %s
+              AND delivered_at IS NULL
+              AND id <= %s
+        """, (device_id, queue_id))
+        conn.commit()
+        return cur.rowcount
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 def mark_signal_delivered(queue_id):
+    """Mark only the exact queue row sent; never consume a newer desired state."""
     conn = get_connection()
     try:
         cur = _exec(conn, """
             UPDATE control_signal_queue
-            SET delivered_at = %s WHERE id = %s
+            SET delivered_at = %s
+            WHERE id = %s AND delivered_at IS NULL
         """, (current_timestamp(), queue_id))
+        conn.commit()
+        return cur.rowcount > 0
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def delete_queued_signal(queue_id):
+    """Delete one obsolete/expired queue row without touching newer commands."""
+    conn = get_connection()
+    try:
+        cur = _exec(conn, """
+            DELETE FROM control_signal_queue
+            WHERE id = %s AND delivered_at IS NULL
+        """, (queue_id,))
         conn.commit()
         return cur.rowcount > 0
     except Exception:

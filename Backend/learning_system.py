@@ -132,9 +132,10 @@ class LearningSystem:
     def _load_labels(self):
         conn = database.get_connection()
         try:
-            rows = conn.execute(
+            rows = database._fetchall(
+                conn,
                 "SELECT * FROM verified_labels ORDER BY verified_at ASC"
-            ).fetchall()
+            )
             return [dict(r) for r in rows]
         finally:
             conn.close()
@@ -160,10 +161,11 @@ class LearningSystem:
     def _append_trend(self, family, version, f1):
         conn = database.get_connection()
         try:
-            row = conn.execute(
-                "SELECT id FROM ml_models WHERE family=? AND version=?",
+            row = database._fetchone(
+                conn,
+                "SELECT id FROM ml_models WHERE family=%s AND version=%s",
                 (family, version)
-            ).fetchone()
+            )
             if row:
                 database.append_accuracy_trend(row["id"], f1)
         finally:

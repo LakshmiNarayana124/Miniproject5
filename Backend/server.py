@@ -1864,7 +1864,8 @@ async def get_control_audit(limit: int = 100):
     conn = database.get_connection()
 
     try:
-        rows = conn.execute(
+        rows = database._fetchall(
+            conn,
             """
             SELECT * FROM audit_entries
             WHERE category IN (
@@ -1873,10 +1874,10 @@ async def get_control_audit(limit: int = 100):
                 'control_ack'
             )
             ORDER BY timestamp DESC
-            LIMIT ?
+            LIMIT %s
             """,
             (limit,),
-        ).fetchall()
+        )
 
         return [
             dict(row)
@@ -1898,7 +1899,8 @@ async def get_model_audit(limit: int = 100):
     conn = database.get_connection()
 
     try:
-        rows = conn.execute(
+        rows = database._fetchall(
+            conn,
             """
             SELECT * FROM audit_entries
             WHERE category IN (
@@ -1907,10 +1909,10 @@ async def get_model_audit(limit: int = 100):
                 'feedback_ingestion'
             )
             ORDER BY timestamp DESC
-            LIMIT ?
+            LIMIT %s
             """,
             (limit,),
-        ).fetchall()
+        )
 
         return [
             dict(row)
