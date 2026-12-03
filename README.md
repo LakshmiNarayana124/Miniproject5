@@ -15,7 +15,7 @@ IntelliWatch is a real-time monitoring and decision-support platform designed to
 
 The system collects sensor measurements, processes telemetry, identifies abnormal operating patterns, estimates equipment health, and presents actionable information through a centralized web dashboard.
 
-It combines:
+### Key features
 
 - IoT-based sensor monitoring
 - Real-time telemetry visualization
@@ -35,6 +35,8 @@ It combines:
 
 ## 2. Quick Access — Live Applications
 
+### Cloud deployment
+
 | Component | URL |
 |---|---|
 | Frontend — latest known Vercel preview | https://miniproject5-dp6j9dncc-n0t7h1in-g.vercel.app/ |
@@ -46,22 +48,22 @@ It combines:
 | Render dashboard | https://dashboard.render.com/ |
 | Vercel dashboard | https://vercel.com/dashboard |
 
-**Deployment information:**
+**Deployment information**
 
 - GitHub repository: `LakshmiNarayana124/Miniproject5`
 - Render service: `intelliwatch-backend`
 - Render branch: `main`
-- Render service URL: `https://intelliwatch-backend.onrender.com`
+- Render backend: `https://intelliwatch-backend.onrender.com`
 - Vercel project: `miniproject5`
-- Frontend preview URL above is the latest previously known deployment URL, not a guarantee that it is still the active deployment.
+- Frontend preview URL: latest previously known deployment URL.
 
-Check the Vercel dashboard for the latest successful deployment URL if the preview changes.
-
-The Render service has been shown as Live, but individual API endpoints must be checked for valid backend responses before being considered operational.
+**Deployment protocol:** All public cloud application links use HTTPS. The Vercel preview URL may change when a new deployment is created. Check the Vercel dashboard for the latest deployment URL.
 
 ---
 
 ## 3. Local and Network Access
+
+Cloud deployment uses HTTPS. Local development addresses below use HTTP unless local HTTPS certificates have been configured.
 
 ### 3.1 Local development — same computer
 
@@ -104,11 +106,11 @@ Replace `<PI-LAN-IP>` with the Raspberry Pi's actual LAN IPv4 address.
 
 | Component | Address |
 |---|---|
-| Raspberry Pi | `http://<PI-LAN-IP>` |
-| Backend, if hosted on Pi | `http://<PI-LAN-IP>:8000` |
-| Backend API documentation | `http://<PI-LAN-IP>:8000/docs` |
+| Raspberry Pi | http://<PI-LAN-IP> |
+| Backend, if hosted on Pi | http://<PI-LAN-IP>:8000 |
+| Backend API documentation | http://<PI-LAN-IP>:8000/docs |
 
-The Raspberry Pi address depends on the actual deployment configuration. Do not assume the Pi hosts the backend unless it has been configured to do so.
+These are local-network development addresses. Use HTTPS if local TLS certificates and HTTPS hosting have been configured.
 
 ---
 
@@ -129,4 +131,46 @@ https://github.com/LakshmiNarayana124/Miniproject5
 | Frontend assets | [Public assets](https://github.com/LakshmiNarayana124/Miniproject5/tree/main/frontend/public) |
 | Project README | [README.md](https://github.com/LakshmiNarayana124/Miniproject5/blob/main/README.md) |
 
-### 4.2 Important backend
+### 4.2 Important backend modules
+
+| File | Responsibility |
+|---|---|
+| `Backend/server.py` | FastAPI application and API routes |
+| `Backend/auth.py` | Authentication, Firebase integration, and role validation |
+| `Backend/database.py` | Database connectivity and shared database helpers |
+| `Backend/auth_security_store.py` | Authentication security and rate-limiting storage |
+| `Backend/inference.py` | Machine-learning inference integration |
+| `Backend/equipment_controller.py` | Equipment control and safety-related logic |
+| `Backend/lcd_relay_module.py` | LCD and relay integration |
+| `Backend/iot_layer.py` | IoT communication and sensor integration |
+
+### 4.3 Important frontend modules
+
+| File | Responsibility |
+|---|---|
+| `frontend/src/App.jsx` | Main React application |
+| `frontend/src/App.css` | Main application styling |
+| `frontend/src/i18n.js` | Language and localization support |
+| `frontend/src/sensors.js` | Sensor-related frontend logic |
+| `frontend/src/components/LoginPage.jsx` | Authentication interface |
+| `frontend/src/components/SensorPage.jsx` | Sensor monitoring interface |
+| `frontend/src/components/MLStatusPanel.jsx` | ML status and equipment health |
+| `frontend/src/components/Chatbot.jsx` | Assistant interface |
+| `frontend/src/components/ServiceReport.jsx` | Service reporting interface |
+| `frontend/src/components/HistoryPage.jsx` | Monitoring history interface |
+| `frontend/src/components/ProfilePage.jsx` | User profile interface |
+| `frontend/src/components/SettingsPage.jsx` | Application settings |
+
+---
+
+## 5. System Architecture
+
+```text
+        PHYSICAL / SIMULATED EQUIPMENT
+                     |
+                     v
+           IoT SENSOR ACQUISITION
+                     |
+        +------------+-------------+
+        |            |             |
+        v            v
