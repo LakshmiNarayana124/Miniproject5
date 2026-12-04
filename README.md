@@ -1,8 +1,11 @@
 # IntelliWatch
+### Real-Time Anomaly Detection & Decision Support System
 
-> **Intelligent condition-monitoring and safety-actuation system for industrial equipment.**
+IntelliWatch is an AI/ML-powered condition-monitoring and decision-support platform designed to identify abnormal operating conditions in industrial equipment using sensor data, machine learning, and IoT integration.
 
-IntelliWatch reads live sensor data (vibration, temperature, electrical current) from physical hardware, classifies equipment health using machine learning, and **automatically acts on anomalies** — dispatching control signals that shut down or de-rate equipment, switching physical relay channels, and updating an LCD display in real time.
+The system combines vibration, temperature, and electrical-current monitoring with anomaly classification, predictive maintenance insights, alert management, and role-based access control.
+
+> **Project scope:** Academic, simulation-first decision-support system. It is not a certified industrial safety controller. Physical actuation is disabled in the deployed cloud environment.
 
 ---
 
@@ -10,242 +13,350 @@ IntelliWatch reads live sensor data (vibration, temperature, electrical current)
 
 | Component | Platform | URL |
 |---|---|---|
-| **Frontend** | Vercel | https://miniproject5.vercel.app |
-| **Backend API** | Render | https://intelliwatch-backend.onrender.com |
-| **API Docs** | Render (Swagger) | https://intelliwatch-backend.onrender.com/docs |
-| **Health Check** | Render | https://intelliwatch-backend.onrender.com/health |
-| **Database** | Neon Postgres | https://console.neon.tech/app/projects/gentle-snow-07661904 |
+| Frontend | Vercel Preview | https://miniproject5-git-deploy-intelliwatch-dec-2026-n0t7h1in-g.vercel.app/ |
+| Backend API | Render | https://intelliwatch-backend.onrender.com/ |
+| API Documentation | FastAPI / Swagger | https://intelliwatch-backend.onrender.com/docs |
+| Registration Status | Backend API | https://intelliwatch-backend.onrender.com/auth/registration-status |
+| Source Code | GitHub | https://github.com/LakshmiNarayana124/Miniproject5 |
+
+**Deployment status:** Backend successfully initialized its database and application services on Render. The frontend is deployed on Vercel as a preview deployment.
 
 ---
 
-## Architecture
+## Key Features
 
+- Real-time equipment condition monitoring.
+- Vibration, temperature, and current telemetry.
+- Machine-learning-based anomaly detection.
+- Normal, Warning, and Critical equipment states.
+- Predictive maintenance and Remaining Useful Life (RUL) indicators.
+- Interactive monitoring dashboard and alert management.
+- Role-based authentication and authorization.
+- IoT device registration and authenticated telemetry ingestion.
+- LCD and relay integration interface with cloud-side shadow-only operation.
+- Multilingual interface support.
+- Decision-support and maintenance insights.
+
+---
+
+## System Architecture
+
+```text
+        SENSOR / SIMULATION INPUTS
+                   |
+       +-----------+-----------+
+       |           |           |
+   ADXL345      DS18B20     ACS712
+  Vibration   Temperature   Current
+       |           |           |
+       +-----------+-----------+
+                   |
+             IoT Integration
+                   |
+              HTTPS / REST
+                   |
+       +-------------------------+
+       |     FASTAPI BACKEND     |
+       |                         |
+       |  Authentication         |
+       |  Device Validation      |
+       |  Telemetry Processing   |
+       |  ML Inference           |
+       |  Anomaly Detection      |
+       |  Decision Support       |
+       |  Database Services      |
+       +-------------------------+
+                   |
+          +--------+--------+
+          |                 |
+     PostgreSQL          ML Models
+       / Neon          XGBoost
+          |             Isolation Forest
+          |             ONNX GRU
+          |
+       +-------------------------+
+       |     REACT FRONTEND      |
+       |                         |
+       |  Login and Registration |
+       |  Monitoring Dashboard   |
+       |  Alerts and Reports     |
+       |  Analytics              |
+       |  User Management        |
+       +-------------------------+
+                   |
+              VERCEL
 ```
-Physical Sensors (Raspberry Pi)
-  vibration (ADXL345 · I²C) + temperature (DS18B20 · 1-Wire) + current (ACS712 · SPI/ADC)
-        │
-        │  HTTP POST  /iot/data/{device_id}
-        ▼
-┌─────────────────────────────────────────────────┐
-│  Backend  (FastAPI · Python 3.11 · Render)      │
-│                                                  │
-│  iot_layer.py        ← device auth + validation │
-│  intelliwatch_brain  ← ML: NORMAL/WARNING/CRITICAL│
-│  equipment_controller← SHUTDOWN / DE_RATE / RUN │
-│  lcd_relay_module    ← GPIO relay + HD44780 LCD  │
-│  database.py         ← Neon Postgres / SQLite    │
-│  auth.py             ← JWT + role-based access   │
-│  chatbot_api.py      ← Bolt AI (Dify Chatflow)  │
-└─────────────────────────────────────────────────┘
-        │  REST + WebSocket
-        ▼
-┌─────────────────────────────────────────────────┐
-│  Frontend  (React 19 · Vite 8 · Vercel)         │
-│                                                  │
-│  Login page      ← SVG logo · floating elements │
-│  Sensor dashboard← live charts · status cards   │
-│  Alert log       ← confirm/dismiss · PDF report  │
-│  ML status panel ← accuracy · learned band      │
-│  Bolt chatbot    ← multilingual · draggable FAB  │
-│  3D Explorer     ← virtual hardware workbench    │
-│  Leaderboard     ← TenderWatch rankings          │
-│  User management ← admin panel                   │
-└─────────────────────────────────────────────────┘
-```
 
 ---
 
-## Role-Based Access
+## Hardware Integration
 
-| Role | Live sensors | Control signals | Manage |
-|---|---|---|---|
-| **Operator** | ✅ + reason device stopped | ❌ | — |
-| **Maintenance Engineer** | ✅ | ✅ SHUTDOWN / DE_RATE / RUN | — |
-| **Admin** | ✅ | ✅ | ✅ users + IoT devices |
+The hardware integration design uses the following components:
 
-Anomaly detection is **automated** — the ML brain fires a control signal the moment status changes without waiting for a human. Manual dispatch is role-gated (Engineer / Admin only).
-
----
-
-## IoT Integration (LCD + Relay)
-
-```python
-from lcd_relay_module import LCDRelayEdgeAdapter, create_lcd_relay_actuator
-
-adapter = LCDRelayEdgeAdapter(
-    device_id="lcd-relay-01",
-    actuator=create_lcd_relay_actuator(),   # HD44780 LCD + 4-ch relay
-)
-hs = iot_layer.register_device(adapter)
-iot_layer.authenticate(hs.device_id, hs.device_credential)
-```
-
-| Intent | Relay channels | LCD display |
-|---|---|---|
-| `RUN` | MAIN on, INDICATOR on | `SYSTEM : RUN / STATUS : NORMAL` |
-| `DE_RATE` | MAIN + DERATE on | `SYSTEM : DERATE / STATUS : WARNING` |
-| `SHUTDOWN` | All off (fail-safe) | `SYSTEM : STOP / STATUS : CRITICAL` |
-
-Hardware libs (`smbus2`, `RPi.GPIO`) are optional — backend imports cleanly anywhere.
-
----
-
-## Safety Design
-
-- Relays de-energise on startup and on any `SHUTDOWN` or unknown intent (fail-safe)
-- Every control dispatch recorded immutably in the audit trail
-- CRITICAL latching — only `NORMAL` status releases a latch (no silent downgrade)
-- Payload validation: size limits, finite-value checks, constant-time credential comparison
-
-> ⚠️ Verify relay polarity with a multimeter on first bring-up. Keep a hardwired e-stop in series with the main relay for real machinery.
-
----
-
-## Tech Stack
-
-| Layer | Technology |
+| Component | Purpose |
 |---|---|
-| Frontend | React 19, Vite 8, Recharts, Three.js |
-| Backend | Python 3.11, FastAPI, psycopg2, WebSockets, httpx |
-| Database | Neon Postgres (production) / SQLite (local fallback) |
-| Edge hardware | Raspberry Pi, ADXL345, DS18B20, ACS712, HD44780 LCD, relay board |
-| Auth | JWT, role-based access control, session versioning, Firebase Auth (Google + Phone) |
-| AI Chatbot | Bolt — EN/HI/KN/TA/TE, Dify Chatflow integration, offline KB fallback |
-| Sign-in methods | Password · Google (Firebase) · Phone + OTP (Firebase Blaze) |
+| Raspberry Pi 3B | Edge computing platform |
+| ADXL345 | Vibration measurement |
+| DS18B20 | Temperature measurement |
+| ACS712 30A | Current measurement |
+| ADS1115 | Analog-to-digital conversion |
+| LCD | Equipment status display |
+| Relay module | Control-interface integration |
+
+Sensor readings can be supplied through the IoT integration layer or simulation inputs.
+
+**Deployment note:** The cloud deployment registers the LCD/relay adapter in `SHADOW_ONLY` mode. Physical GPIO actuation is disabled.
+
+---
+
+## Machine Learning
+
+IntelliWatch uses a combination of machine-learning approaches for equipment monitoring and predictive maintenance.
+
+| Model / Component | Purpose |
+|---|---|
+| XGBoost | Equipment condition classification |
+| Isolation Forest | Unsupervised anomaly detection |
+| ONNX GRU | Sequence-based temporal inference |
+| RUL estimation | Predictive maintenance indicators |
+| KAIST dataset | Research and model-development data |
+
+### Equipment Health Classification
+
+- **NORMAL:** Operating conditions within expected limits.
+- **WARNING:** Potential abnormal behaviour requiring attention.
+- **CRITICAL:** Severe abnormality requiring investigation.
+
+### Remaining Useful Life
+
+The system provides maintenance-oriented RUL categories:
+
+- Stable
+- Warning
+- Soon
+- Imminent
+
+RUL outputs are estimates for decision support, not guaranteed failure predictions.
+
+---
+
+## Authentication and Access Control
+
+The application includes Firebase-based authentication integration and backend-side authorization.
+
+Supported access roles:
+
+| Role | Access |
+|---|---|
+| ADMIN | Administrative functions and user management |
+| OPERATOR | Monitoring and operational information |
+| MAINTENANCE_ENGINEER | Maintenance and authorized control functions |
+
+Security features include:
+
+- Firebase token verification.
+- Backend role validation.
+- Secure session handling.
+- Session versioning.
+- Protected application routes.
+- Authenticated IoT device communication.
+
+Production Firebase project: `intelliwatch-production`.
+
+---
+
+## Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| Frontend | React, Vite, JavaScript |
+| Backend | Python 3.11, FastAPI |
+| Database | PostgreSQL, Neon |
+| Local database fallback | SQLite |
+| Machine Learning | XGBoost, Isolation Forest, ONNX, GRU |
+| Authentication | Firebase Authentication, backend session security |
+| IoT | Raspberry Pi, sensor integration, REST APIs |
+| Deployment | Vercel, Render |
+| Version Control | Git, GitHub |
+
+---
+
+## Repository Structure
+
+```text
+Miniproject5/
+|
++-- Backend/
+|   +-- server.py
+|   +-- database.py
+|   +-- auth.py
+|   +-- intelliwatch_engine.py
+|   +-- model_registry.py
+|   +-- iot_layer.py
+|   +-- tests/
+|
++-- frontend/
+|   +-- src/
+|   +-- public/
+|   +-- package.json
+|
++-- KAIST/
+|
++-- docs/
+|   +-- runbooks/
+|
++-- requirements.txt
++-- render.yaml
++-- vercel.json
++-- README.md
+```
 
 ---
 
 ## Running Locally
 
+### Prerequisites
+
+- Python 3.11
+- Node.js and npm
+- Git
+- PostgreSQL for database-backed development, or the configured SQLite fallback
+
+### 1. Clone the repository
+
 ```bash
-# Backend
+git clone https://github.com/LakshmiNarayana124/Miniproject5.git
+cd Miniproject5
+```
+
+### 2. Start the backend
+
+```bash
 cd Backend
 pip install -r requirements.txt
 uvicorn server:app --reload --port 8000
+```
 
-# Frontend (new terminal)
+Backend API:
+
+```text
+http://localhost:8000
+```
+
+Interactive API documentation:
+
+```text
+http://localhost:8000/docs
+```
+
+### 3. Start the frontend
+
+Open another terminal:
+
+```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-Set `INTELLIWATCH_SECRET_KEY` in `Backend/.env` before starting.
+Configure the frontend API endpoint using the Vite environment variable:
 
----
-
-## Deployment Guide
-
-### Vercel — Frontend
-
-1. Connect GitHub → `Miniproject5` → branch `main`
-2. **Root Directory:** `frontend` · **Framework:** Vite
-3. Add these env vars in Vercel dashboard:
-
-| Key | Value |
-|---|---|
-| `VITE_API_URL` | `https://intelliwatch-backend.onrender.com` |
-| `VITE_DEMO_MODE` | `false` |
-| `VITE_FIREBASE_API_KEY` | *(from Firebase console → Project settings)* |
-| `VITE_FIREBASE_AUTH_DOMAIN` | *(e.g. `your-project.firebaseapp.com`)* |
-| `VITE_FIREBASE_PROJECT_ID` | *(e.g. `your-project-id`)* |
-| `VITE_FIREBASE_STORAGE_BUCKET` | *(e.g. `your-project.appspot.com`)* |
-| `VITE_FIREBASE_MESSAGING_SENDER_ID` | *(from Firebase console)* |
-| `VITE_FIREBASE_APP_ID` | *(from Firebase console)* |
-
-4. Deploy → live at `https://miniproject5.vercel.app`
-
-### Render — Backend
-
-`render.yaml` at repo root is pre-configured. Connect GitHub → `Miniproject5`.
-
-Add these env vars in Render dashboard:
-
-| Key | Value |
-|---|---|
-| `INTELLIWATCH_SECRET_KEY` | *(generate a 64-char hex secret)* |
-| `DATABASE_URL` | *(Neon connection string — see below)* |
-| `INTELLIWATCH_CORS_ORIGINS` | `https://miniproject5.vercel.app` |
-| `DIFY_API_BASE_URL` | `https://api.dify.ai/v1` |
-| `DIFY_API_KEY` | *(from Dify dashboard → API keys)* |
-| `GEMINI_API_KEY` | *(from Google AI Studio)* |
-
-### Neon — Database
-
-Project `gentle-snow-07661904` already provisioned. 19 tables created automatically on first backend startup.
-
-1. Go to [console.neon.tech](https://console.neon.tech/app/projects/gentle-snow-07661904)
-2. Copy the **Connection string** (postgresql://...)
-3. Paste as `DATABASE_URL` in Render dashboard
-
-### Firebase — Authentication
-
-Three sign-in methods are supported: **Password**, **Google**, and **Phone + OTP**.
-
-1. Go to [Firebase Console](https://console.firebase.google.com) → your project
-2. **Authentication → Sign-in method** → enable:
-   - Email/Password (for password-based accounts)
-   - Google (for Google sign-in)
-   - Phone (requires **Blaze pay-as-you-go plan** — free Spark plan blocks phone auth)
-3. Copy all config keys from **Project settings → Your apps → Web app**
-4. Add them as `VITE_FIREBASE_*` env vars in Vercel (see table above)
-5. Add `https://miniproject5.vercel.app` to **Authorised domains** in Firebase Console → Authentication → Settings
-
-### Dify — AI Chatbot
-
-The Bolt chatbot uses Dify Chatflow for intelligent responses with multilingual support.
-
-1. Go to [Dify](https://dify.ai) → create a Chatflow app
-2. Copy the **API key** from the app's API page
-3. Set `DIFY_API_KEY` on Render (see table above)
-4. Set `DIFY_API_BASE_URL=https://api.dify.ai/v1` (default, change only if self-hosting)
-
-If `DIFY_API_KEY` is not set, the chatbot falls back to its offline knowledge base automatically.
-
-### Edge Device (Raspberry Pi)
-
-Point HTTP push URL at the Render backend:
-```
-POST https://intelliwatch-backend.onrender.com/iot/data/{device_id}
-Header: X-Device-Credential: <device-credential>
+```env
+VITE_API_URL=https://intelliwatch-backend.onrender.com
 ```
 
+Use the appropriate environment configuration for your local or deployed environment.
+
+### 4. Backend environment configuration
+
+Configure the required values in your deployment environment or local environment file:
+
+```env
+DATABASE_URL=<your-postgresql-connection-string>
+INTELLIWATCH_SECRET_KEY=<your-generated-secret>
+FIREBASE_PROJECT_ID=intelliwatch-production
+INTELLIWATCH_CORS_ORIGINS=<your-frontend-origins>
+```
+
+Never commit credentials, private keys, database connection strings, or production secrets to GitHub.
+
 ---
 
-## Branches
+## Deployment
 
-| Branch | Purpose |
-|---|---|
-| `main` | Full source with all integrations |
-| `clean-start` | Production deploy branch (Vercel + Render) |
-| `feature/iot-lcd-relay-integration` | IoT feature branch |
+### Frontend — Vercel
+
+- Repository: `LakshmiNarayana124/Miniproject5`
+- Deployment branch: `deploy/intelliwatch-dec-2026`
+- Root directory: `frontend`
+- Build command: `npm run build`
+- API configuration: `VITE_API_URL`
+
+### Backend — Render
+
+- Repository: `LakshmiNarayana124/Miniproject5`
+- Deployment branch: `deploy/intelliwatch-dec-2026`
+- Root directory: `Backend`
+- Build command: `pip install -r requirements.txt`
+- Start command:
+
+```bash
+uvicorn server:app --host 0.0.0.0 --port $PORT
+```
+
+Production configuration is managed through Render environment variables.
 
 ---
 
-## Important URLs
+## Testing and Validation
 
-| Resource | URL |
-|---|---|
-| **Frontend (Live)** | https://miniproject5.vercel.app |
-| **Backend API** | https://intelliwatch-backend.onrender.com |
-| **Swagger Docs** | https://intelliwatch-backend.onrender.com/docs |
-| **Health Check** | https://intelliwatch-backend.onrender.com/health |
-| **Neon Console** | https://console.neon.tech/app/projects/gentle-snow-07661904 |
-| **Firebase Console** | https://console.firebase.google.com |
-| **Dify Dashboard** | https://dify.ai |
-| **Miniproject5 Repo** | https://github.com/LakshmiNarayana124/Miniproject5 |
-| **IntelliWatch Private** | https://github.com/LakshmiNarayana124/IntelliWatch-Private |
+The deployment preparation included:
+
+- Backend automated test suite: 143 passed.
+- Frontend production build: successful.
+- Git staged-diff whitespace validation: successful.
+- Admin route authorization checks.
+- Backend deployment and database initialization verification.
+- Render registration-status endpoint verification.
+
+These checks describe the deployment validation performed; they do not imply that every physical hardware configuration has been tested.
 
 ---
 
 ## Research References
 
-1. **Predictive Maintenance via IoT + ML** — Samatas et al., arXiv 2021. [arXiv:2103.11148](https://arxiv.org/abs/2103.11148)
-2. **Real-Time Anomaly Detection in Industrial IoT** — arXiv 2026. [arXiv:2601.03085](https://arxiv.org/abs/2601.03085)
-3. **ML-Based Rotary Machine Fault Detection** — Givnan et al., Liverpool John Moores University. [arXiv:2110.01447](https://arxiv.org/abs/2110.01447)
-4. **Multi-Sensor Fault Signatures** — IEEE Technology Navigator. [IEEE TechNav](https://technav.ieee.org/topic/predictive-maintenance)
-5. **TinyML Anomaly Detection at the Edge** — MDPI Sensors, 2023. [MDPI:2344](https://www.mdpi.com/1424-8220/23/4/2344)
-6. **AI-Driven Predictive Maintenance (Industry 4.0)** — Deshmukh & Dere, IJCRT 2024. [IJCRT:2401033](https://ijcrt.org/papers/IJCRT2401033.pdf)
+The project draws on research in predictive maintenance, industrial IoT, anomaly detection, and edge machine learning.
+
+1. Samatas et al. — [Predictive Maintenance: Bridging Artificial Intelligence and IoT (2021)](https://arxiv.org/abs/2103.11148).
+2. Raeiszadeh et al. — [Real-Time Adaptive Anomaly Detection in Industrial IoT Environments (2026)](https://arxiv.org/abs/2601.03085).
+3. Givnan et al. — [Real-Time Predictive Maintenance using Autoencoder Reconstruction and Anomaly Detection (2021)](https://arxiv.org/abs/2110.01447).
+4. Antonini et al. — [An Adaptable and Unsupervised TinyML Anomaly Detection System for Extreme Industrial Environments (2023)](https://www.mdpi.com/1424-8220/23/4/2344).
+
+These papers provide research context and are not claims of certification or direct validation of the IntelliWatch implementation.
 
 ---
 
-*IntelliWatch — software + hardware, end to end.*
+## Limitations and Safety
+
+- This is an academic prototype and decision-support platform.
+- Sensor simulation and hardware integration should be evaluated separately.
+- Model predictions depend on training data, calibration, and input quality.
+- RUL values are estimates and must not be treated as guaranteed equipment-life predictions.
+- Cloud deployment uses shadow-only relay integration.
+- Do not connect this prototype directly to safety-critical industrial machinery without independent engineering validation, certified safety systems, and appropriate fail-safe controls.
+
+---
+
+## License
+
+No open-source license has been specified. All rights and licensing terms remain subject to the repository owner's decision.
+
+---
+
+## Project
+
+**IntelliWatch — Real-Time Anomaly Detection & Decision Support System**
+
+Repository: https://github.com/LakshmiNarayana124/Miniproject5
+
+Built as an academic project exploring the integration of Artificial Intelligence, Machine Learning, IoT, and predictive maintenance.
