@@ -140,6 +140,8 @@ def _insert_audit_entry(
 ):
     timestamp = current_timestamp()
 
+    if _USE_POSTGRES:
+        _exec(conn, "LOCK TABLE audit_entries IN SHARE ROW EXCLUSIVE MODE")
     if hash_value is None:
         previous = _fetchone(conn, """
             SELECT hash FROM audit_entries
@@ -638,6 +640,33 @@ def initialize_database():
             )
         """)
 
+        # 13A. EQUIPMENT QR REGISTRY
+        _exec(conn, """
+            CREATE TABLE IF NOT EXISTS equipment_registry (
+                id SERIAL PRIMARY KEY,
+                equipment_id TEXT NOT NULL UNIQUE,
+                qr_code TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                equipment_type TEXT,
+                location TEXT,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL,
+                created_by TEXT
+            )
+        """ if _USE_POSTGRES else """
+            CREATE TABLE IF NOT EXISTS equipment_registry (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                equipment_id TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                qr_code TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                name TEXT NOT NULL,
+                equipment_type TEXT,
+                location TEXT,
+                is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0,1)),
+                created_at TEXT NOT NULL,
+                created_by TEXT
+            )
+        """)
+
         # 14. CONTROL SIGNAL QUEUE
         _exec(conn, """
             CREATE TABLE IF NOT EXISTS control_signal_queue (
@@ -844,6 +873,8 @@ def initialize_database():
              "audit_entries(category, timestamp)"),
             ("idx_edge_status",
              "edge_devices(status)"),
+            ("idx_equipment_registry_active",
+             "equipment_registry(is_active)"),
             ("idx_queue_device_delivered",
              "control_signal_queue(device_id, delivered_at)"),
             ("idx_explorer_ts",
@@ -854,6 +885,37 @@ def initialize_database():
         for idx_name, expr in indexes:
             _exec(conn,
                   f"CREATE INDEX IF NOT EXISTS {idx_name} ON {expr}")
+
+        # Admin account applications (Firebase-verified applicants)
+        _exec(conn, """
+            CREATE TABLE IF NOT EXISTS admin_account_applications (
+                id SERIAL PRIMARY KEY,
+                firebase_uid TEXT NOT NULL UNIQUE,
+                username TEXT NOT NULL,
+                full_name TEXT NOT NULL,
+                provider TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'PENDING'
+                    CHECK (status IN ('PENDING','APPROVED','REJECTED')),
+                created_at TEXT NOT NULL,
+                reviewed_at TEXT,
+                reviewed_by TEXT,
+                review_reason TEXT
+            )
+        """ if _USE_POSTGRES else """
+            CREATE TABLE IF NOT EXISTS admin_account_applications (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                firebase_uid TEXT NOT NULL UNIQUE,
+                username TEXT NOT NULL,
+                full_name TEXT NOT NULL,
+                provider TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'PENDING'
+                    CHECK (status IN ('PENDING','APPROVED','REJECTED')),
+                created_at TEXT NOT NULL,
+                reviewed_at TEXT,
+                reviewed_by TEXT,
+                review_reason TEXT
+            )
+        """)
 
         # Partial indexes (supported in both SQLite and Postgres)
         _exec(conn, """
@@ -1120,6 +1182,66 @@ def get_machine_config(name):
 # HISTORICAL DATA RETRIEVAL
 # =====================================================
 
+
+def get_sensor_history(
+    sensor_name=None,
+    start=None,
+    end=None,
+    limit=100,
+    offset=0,
+):
+    """Return bounded sensor history and total count."""
+    limit = max(1, min(int(limit), 200))
+    offset = max(0, int(offset))
+
+    conditions = []
+    params = []
+
+    if sensor_name:
+        conditions.append("sensor_name = %s")
+        params.append(sensor_name)
+
+    if start:
+        conditions.append("timestamp >= %s")
+        params.append(start)
+
+    if end:
+        conditions.append("timestamp < %s")
+        params.append(end)
+
+    where_clause = (
+        "WHERE " + " AND ".join(conditions)
+        if conditions else ""
+    )
+
+    conn = get_connection()
+    try:
+        count_row = _fetchone(
+            conn,
+            f"SELECT COUNT(*) AS total FROM sensor_readings {where_clause}",
+            tuple(params),
+        )
+
+        rows = _fetchall(
+            conn,
+            f"""
+                SELECT id, timestamp, sensor_name, value,
+                       unit, axis, quality, metadata_json
+                FROM sensor_readings
+                {where_clause}
+                ORDER BY timestamp DESC, id DESC
+                LIMIT %s OFFSET %s
+            """,
+            tuple(params) + (limit, offset),
+        )
+
+        return {
+            "items": rows,
+            "total": int((count_row or {}).get("total", 0)),
+        }
+    finally:
+        conn.close()
+
 def get_recent_sensor_readings(sensor_name, limit=100):
     limit = max(1, min(int(limit), 10000))
     conn = get_connection()
@@ -1204,6 +1326,78 @@ def create_user(username, full_name, password_hash, role):
         conn.close()
 
 
+
+
+
+def create_firebase_registered_user(username, full_name, password_hash, role, firebase_uid):
+    """Atomically create a local account and its Firebase UID identity."""
+    username = username.strip()
+    full_name = full_name.strip()
+    role = role.upper().strip()
+    firebase_uid = firebase_uid.strip()
+
+    if not username or not full_name or not password_hash or not firebase_uid:
+        raise ValueError("All registration details are required.")
+    if role not in ("OPERATOR", "MAINTENANCE_ENGINEER"):
+        raise ValueError("Self-registration role is not permitted.")
+
+    conn = get_connection()
+    try:
+        _begin_transaction(conn)
+
+        existing = _fetchone(conn, """
+            SELECT id FROM users WHERE LOWER(username) = LOWER(%s)
+        """, (username,))
+        if existing:
+            raise ValueError("Username is already taken.")
+
+        existing_uid = _fetchone(conn, """
+            SELECT firebase_uid FROM firebase_identities
+            WHERE firebase_uid = %s
+        """, (firebase_uid,))
+        if existing_uid:
+            raise ValueError("This Firebase identity is already registered.")
+
+        existing_user_link = _fetchone(conn, """
+            SELECT user_id FROM firebase_identities
+            WHERE user_id IN (
+                SELECT id FROM users WHERE LOWER(username) = LOWER(%s)
+            )
+        """, (username,))
+        if existing_user_link:
+            raise ValueError("This account already has a Firebase identity.")
+
+        params = (username, full_name, password_hash, role, current_timestamp())
+        if _USE_POSTGRES:
+            cur = _exec(conn, """
+                INSERT INTO users (
+                    username, full_name, password_hash, role, created_at
+                ) VALUES (%s,%s,%s,%s,%s) RETURNING id
+            """, params)
+            user_id = _lastrowid(conn, cur)
+        else:
+            cur = _exec(conn, """
+                INSERT INTO users (
+                    username, full_name, password_hash, role, created_at
+                ) VALUES (?,?,?,?,?)
+            """, params)
+            user_id = cur.lastrowid
+
+        timestamp = current_timestamp()
+        _exec(conn, """
+            INSERT INTO firebase_identities (
+                firebase_uid, user_id, linked_password_hash, linked_at
+            ) VALUES (%s,%s,%s,%s)
+        """, (firebase_uid, user_id, password_hash, timestamp))
+
+        conn.commit()
+        return user_id
+
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def get_firebase_identity(firebase_uid):
@@ -2004,6 +2198,86 @@ def clear_user_permission_override(user_id, permission_key):
     except Exception:
         conn.rollback()
         raise
+    finally:
+        conn.close()
+
+
+# =====================================================
+# EQUIPMENT QR REGISTRY
+# =====================================================
+
+def _normalize_equipment_code(value, field_name="equipment code"):
+    if not isinstance(value, str):
+        raise ValueError(f"A valid {field_name} is required.")
+    normalized = value.strip().upper()
+    if not normalized or len(normalized) > 128 or not re.fullmatch(r"[A-Z0-9][A-Z0-9._:-]*", normalized):
+        raise ValueError(f"The {field_name} format is invalid.")
+    return normalized
+
+
+def register_equipment(equipment_id, qr_code, name, equipment_type=None, location=None, created_by=None):
+    equipment_id = _normalize_equipment_code(equipment_id, "equipment ID")
+    qr_code = _normalize_equipment_code(qr_code, "QR code")
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("Equipment name is required.")
+    name = name.strip()[:120]
+
+    conn = get_connection()
+    try:
+        existing = _fetchone(conn, """
+            SELECT equipment_id, qr_code FROM equipment_registry
+            WHERE UPPER(equipment_id) = %s OR UPPER(qr_code) = %s
+        """, (equipment_id, qr_code))
+        if existing:
+            if str(existing.get("equipment_id", "")).upper() == equipment_id:
+                raise ValueError("This equipment ID is already registered.")
+            raise ValueError("This QR code is already assigned to another equipment record.")
+
+        _exec(conn, """
+            INSERT INTO equipment_registry (
+                equipment_id, qr_code, name, equipment_type, location,
+                is_active, created_at, created_by
+            ) VALUES (%s,%s,%s,%s,%s,1,%s,%s)
+        """, (
+            equipment_id, qr_code, name,
+            (equipment_type.strip()[:80] if isinstance(equipment_type, str) and equipment_type.strip() else None),
+            (location.strip()[:160] if isinstance(location, str) and location.strip() else None),
+            current_timestamp(), created_by,
+        ))
+        conn.commit()
+        return _fetchone(conn, """
+            SELECT equipment_id, qr_code, name, equipment_type, location,
+                   is_active, created_at
+            FROM equipment_registry WHERE equipment_id = %s
+        """, (equipment_id,))
+    except ValueError:
+        conn.rollback()
+        raise
+    except Exception:
+        conn.rollback()
+        # Convert uniqueness races into a stable conflict response.
+        existing = _fetchone(conn, """
+            SELECT equipment_id, qr_code FROM equipment_registry
+            WHERE UPPER(equipment_id) = %s OR UPPER(qr_code) = %s
+        """, (equipment_id, qr_code))
+        if existing:
+            if str(existing.get("equipment_id", "")).upper() == equipment_id:
+                raise ValueError("This equipment ID is already registered.")
+            raise ValueError("This QR code is already assigned to another equipment record.")
+        raise
+    finally:
+        conn.close()
+
+
+def get_equipment_by_qr(qr_code):
+    qr_code = _normalize_equipment_code(qr_code, "QR code")
+    conn = get_connection()
+    try:
+        return _fetchone(conn, """
+            SELECT equipment_id, name, equipment_type, location, is_active
+            FROM equipment_registry
+            WHERE UPPER(qr_code) = %s AND is_active = 1
+        """, (qr_code,))
     finally:
         conn.close()
 

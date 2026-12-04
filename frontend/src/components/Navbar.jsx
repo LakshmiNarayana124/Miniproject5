@@ -5,10 +5,16 @@ import { NavLink } from 'react-router-dom'
 import { SENSORS } from '../sensors'
 import { t, setLang, SUPPORTED_LANGUAGES } from '../i18n'
 import useLang from '../useLang'
+import { getFirebaseAuth, FIREBASE_ENABLED } from '../firebaseConfig'
+
+const API = (
+  import.meta.env.VITE_API_URL || 'http://localhost:8000'
+).trim().replace(/\/+$/, '')
 
 // ==================================================
 // NAVBAR
 import IntelliWatchLogo from './IntelliWatchLogo'
+import UiIcon from './UiIcon'
 // ==================================================
 
 // Map status strings to i18n keys.
@@ -34,6 +40,7 @@ export default function Navbar({
   isLightMode,
   onToggleTheme,
   user,
+  token,
   onLogout,
 
   // Operating mode.
@@ -47,6 +54,8 @@ export default function Navbar({
 
   const [showLang, setShowLang] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [googleLinkLoading, setGoogleLinkLoading] = useState(false)
+  const [googleLinkMessage, setGoogleLinkMessage] = useState('')
 
   const currentLang =
     SUPPORTED_LANGUAGES.find(
@@ -107,6 +116,70 @@ export default function Navbar({
   // RENDER
   // ==================================================
 
+  async function handleGoogleAccountLink() {
+    if (!FIREBASE_ENABLED) {
+      setGoogleLinkMessage('Firebase is not configured.')
+      return
+    }
+
+    if (!token || isDemoSession) {
+      setGoogleLinkMessage('Sign in to a registered account first.')
+      return
+    }
+
+    setGoogleLinkLoading(true)
+    setGoogleLinkMessage('')
+
+    try {
+      const fb = await getFirebaseAuth()
+      if (!fb) throw new Error('Firebase could not initialise.')
+
+      const { auth, GoogleAuthProvider, signInWithPopup } = fb
+      const provider = new GoogleAuthProvider()
+      const result = await signInWithPopup(auth, provider)
+      const idToken = await result.user.getIdToken()
+
+      const response = await fetch(`${API}/auth/firebase-link`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ id_token: idToken }),
+      })
+
+      const data = await response.json().catch(() => ({}))
+
+      if (!response.ok) {
+        throw new Error(
+          typeof data.detail === 'string'
+            ? data.detail
+            : 'Google account linking was rejected.'
+        )
+      }
+
+      setGoogleLinkMessage(
+        data.message || 'Google account linked successfully.'
+      )
+    } catch (error) {
+      if (
+        error?.code === 'auth/popup-closed-by-user' ||
+        error?.code === 'auth/cancelled-popup-request'
+      ) {
+        setGoogleLinkMessage('')
+      } else if (error?.code === 'auth/unauthorized-domain') {
+        setGoogleLinkMessage(
+          'This domain is not authorised in Firebase Authentication.'
+        )
+      } else {
+        setGoogleLinkMessage(
+          error?.message || 'Google account linking failed.'
+        )
+      }
+    } finally {
+      setGoogleLinkLoading(false)
+    }
+  }
   return (
     <header className="navbar">
 
@@ -130,7 +203,7 @@ export default function Navbar({
         </span>
       </NavLink>
 
-      {/* Hamburger toggle — mobile only */}
+      {/* Hamburger toggle - mobile only */}
 
       <button
         type="button"
@@ -140,7 +213,7 @@ export default function Navbar({
         aria-expanded={menuOpen}
         aria-controls="intelliwatch-main-navigation"
       >
-        {menuOpen ? '✕' : '☰'}
+        {menuOpen ? '\u2715' : '\u2630'}
       </button>
 
       {/* Navigation links */}
@@ -157,7 +230,7 @@ export default function Navbar({
           className={navLinkClass}
           onClick={closeMobileMenu}
         >
-          🏠 {t('nav_home', lang)}
+          <UiIcon icon="home" className="nav-png-icon" /> {t('nav_home', lang)}
         </NavLink>
 
         <NavLink
@@ -165,7 +238,7 @@ export default function Navbar({
           className={navLinkClass}
           onClick={closeMobileMenu}
         >
-          {SENSORS.vibration.icon} {t('nav_vibration', lang)}
+          <UiIcon icon="vibration" className="nav-png-icon" /> {t('nav_vibration', lang)}
         </NavLink>
 
         <NavLink
@@ -173,7 +246,7 @@ export default function Navbar({
           className={navLinkClass}
           onClick={closeMobileMenu}
         >
-          {SENSORS.temperature.icon} {t('nav_temperature', lang)}
+          <UiIcon icon="temperature" className="nav-png-icon" /> {t('nav_temperature', lang)}
         </NavLink>
 
         <NavLink
@@ -181,15 +254,16 @@ export default function Navbar({
           className={navLinkClass}
           onClick={closeMobileMenu}
         >
-          {SENSORS.current.icon} {t('nav_current', lang)}
+          <UiIcon icon="current" className="nav-png-icon" /> {t('nav_current', lang)}
         </NavLink>
+
 
         <NavLink
           to="/explorer"
           className={navLinkClass}
           onClick={closeMobileMenu}
         >
-          🧩 {t('nav_explorer', lang)}
+          <UiIcon icon="explorer" className="nav-png-icon" /> {t('nav_explorer', lang)}
         </NavLink>
 
         {/* Equipment Vision */}
@@ -199,7 +273,7 @@ export default function Navbar({
           className={navLinkClass}
           onClick={closeMobileMenu}
         >
-          📷 {t('nav_vision', lang)}
+          <UiIcon icon="vision" className="nav-png-icon" /> {t('nav_vision', lang)}
         </NavLink>
 
         <NavLink
@@ -207,7 +281,23 @@ export default function Navbar({
           className={navLinkClass}
           onClick={closeMobileMenu}
         >
-          💡 {t('nav_about', lang)}
+          <UiIcon icon="about" className="nav-png-icon" /> {t('nav_about', lang)}
+        </NavLink>
+
+                <NavLink
+          to="/profile"
+          className={navLinkClass}
+          onClick={closeMobileMenu}
+        >
+          <UiIcon icon="profile" className="nav-png-icon" /> {t('nav_profile', lang)}
+        </NavLink>
+
+        <NavLink
+          to="/settings"
+          className={navLinkClass}
+          onClick={closeMobileMenu}
+        >
+          <UiIcon icon="settings" className="nav-png-icon" /> {t('nav_settings', lang)}
         </NavLink>
 
         {/* Admin navigation */}
@@ -222,10 +312,17 @@ export default function Navbar({
             }
             onClick={closeMobileMenu}
           >
-            👥 {t('nav_users', lang)}
+            <UiIcon icon="users" className="nav-png-icon" /> {t('nav_users', lang)}
           </NavLink>
         )}
 
+        <NavLink
+          to="/history"
+          className={navLinkClass}
+          onClick={closeMobileMenu}
+        >
+          <img src="/history.png" alt="" className="nav-png-icon" /> History
+        </NavLink>
       </nav>
 
       {/* ==================================================
@@ -248,7 +345,7 @@ export default function Navbar({
               className="navbar-mode-demo"
               title="Offline demonstration session"
             >
-              🧪 Offline Demo
+              <UiIcon icon="flask" className="nav-png-icon" /> Offline Demo
             </span>
 
           ) : (
@@ -265,7 +362,7 @@ export default function Navbar({
                 aria-pressed={operatingMode === 'iot'}
                 title="Use IoT / Hardware data"
               >
-                🔌 IoT
+                <UiIcon icon="plug" size={16} /> IoT
               </button>
 
               <button
@@ -279,7 +376,7 @@ export default function Navbar({
                 aria-pressed={operatingMode === 'simulation'}
                 title="Use optional local simulation data"
               >
-                🧪 Simulation
+                <UiIcon icon="cube" size={16} /> Simulation
               </button>
             </>
 
@@ -331,7 +428,7 @@ export default function Navbar({
             </span>
 
             <span className="lang-caret">
-              {showLang ? '▲' : '▼'}
+              {showLang ? '\u25B2' : '\u25BC'}
             </span>
           </button>
 
@@ -390,7 +487,13 @@ export default function Navbar({
               : t('theme_light', lang)
           }
         >
-          {isLightMode ? '🌑' : '☀️'}
+          <img
+            src={isLightMode ? '/icons/ui/sun.png' : '/icons/ui/moon.png'}
+            className="theme-toggle-icon"
+            alt=""
+            aria-hidden="true"
+            draggable="false"
+          />
         </button>
 
         {/* User information and logout */}

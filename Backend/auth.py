@@ -43,9 +43,11 @@ from database import (
     get_firebase_identity,
     get_firebase_identity_user,
     link_firebase_identity,
+    create_firebase_registered_user,
     get_all_users,
     update_last_login,
     get_connection,
+    _exec,
     get_user_permission_overrides,
     set_user_permission,
     clear_user_permission_override,
@@ -786,11 +788,10 @@ def _change_user_status(user_id, is_active, admin_id):
         if not target or target["is_deleted"]:
             raise ValueError("User not found or temporarily deleted.")
 
-        if target["role"] == "ADMIN" and not is_active:
-            if _active_admin_count(connection) <= 1:
-                raise ValueError(
-                    "The last active administrator cannot be deactivated."
-                )
+        if target["role"] == "ADMIN":
+            raise ValueError(
+                "Administrator accounts cannot be modified through user status management."
+            )
 
         connection.execute("""
             UPDATE users
@@ -840,11 +841,10 @@ def _change_user_role(user_id, new_role, admin_id):
         if new_role not in {"OPERATOR", "MAINTENANCE_ENGINEER"}:
             raise ValueError("Invalid role.")
 
-        if target["role"] == "ADMIN" and target["is_active"]:
-            if _active_admin_count(connection) <= 1:
-                raise ValueError(
-                    "Cannot demote the last active administrator."
-                )
+        if target["role"] == "ADMIN":
+            raise ValueError(
+                "Administrator accounts cannot be demoted or modified through user role management."
+            )
 
         old_role = target["role"]
 
@@ -1144,12 +1144,16 @@ def _create_recovery_request(username, reason):
 
     try:
         user = connection.execute("""
-            SELECT id, username, is_deleted
+            SELECT id, username, role, is_deleted
             FROM users
             WHERE username = ?
         """, (username.strip(),)).fetchone()
 
-        if not user or not user["is_deleted"]:
+        if (
+            not user
+            or not user["is_deleted"]
+            or user["role"] == "ADMIN"
+        ):
             connection.rollback()
             return False
 
@@ -1196,12 +1200,13 @@ def _get_recovery_requests(status_filter="PENDING"):
                 u.username, u.full_name, u.role
             FROM account_recovery_requests r
             JOIN users u ON u.id = r.user_id
+            WHERE u.role <> 'ADMIN'
         """
 
         params = ()
 
         if status_filter != "ALL":
-            query += " WHERE r.status = ?"
+            query += " AND r.status = ?"
             params = (status_filter,)
 
         query += " ORDER BY r.requested_at DESC"
@@ -1222,7 +1227,7 @@ def _review_recovery_request(request_id, admin_id, approve, remarks=None):
         admin = _admin_in_transaction(connection, admin_id)
 
         request = connection.execute("""
-            SELECT r.*, u.username, u.is_deleted, u.deleted_was_active
+            SELECT r.*, u.username, u.role, u.is_deleted, u.deleted_was_active
             FROM account_recovery_requests r
             JOIN users u ON u.id = r.user_id
             WHERE r.id = ?
@@ -1231,6 +1236,11 @@ def _review_recovery_request(request_id, admin_id, approve, remarks=None):
         if not request:
             raise ValueError("Recovery request not found.")
 
+        if request["role"] == "ADMIN":
+            raise ValueError(
+                "Administrator accounts cannot use account recovery management."
+            )
+
         if request["status"] != "PENDING":
             raise ValueError("This request has already been reviewed.")
 
@@ -1238,7 +1248,7 @@ def _review_recovery_request(request_id, admin_id, approve, remarks=None):
             if not request["is_deleted"]:
                 raise ValueError("This account is no longer deleted.")
 
-            connection.execute("""
+            cursor = connection.execute("""
                 UPDATE users
                 SET is_deleted = 0,
                     is_active = deleted_was_active,
@@ -1248,7 +1258,12 @@ def _review_recovery_request(request_id, admin_id, approve, remarks=None):
                     deleted_was_active = 1,
                     session_version = COALESCE(session_version, 0) + 1
                 WHERE id = ?
+                  AND role <> 'ADMIN'
+                  AND is_deleted = 1
             """, (request["user_id"],))
+
+            if cursor.rowcount != 1:
+                raise ValueError("Account restoration could not be completed.")
 
         new_status = "APPROVED" if approve else "REJECTED"
 
@@ -1402,6 +1417,65 @@ async def get_my_account(current_user=Depends(get_current_user)):
         ),
     }
 
+class ProfileUpdateRequest(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=100)
+
+
+@auth_router.patch("/me/profile")
+async def update_my_profile(
+    request: ProfileUpdateRequest,
+    current_user=Depends(get_current_user),
+):
+    full_name = request.full_name.strip()
+
+    if not 2 <= len(full_name) <= 100:
+        raise HTTPException(
+            status_code=400,
+            detail="Full name must contain between 2 and 100 characters.",
+        )
+
+    conn = get_connection()
+    try:
+        cursor = _exec(
+            conn,
+            "UPDATE users SET full_name = ? WHERE id = ?",
+            (full_name, current_user["id"]),
+        )
+
+        if cursor.rowcount != 1:
+            conn.rollback()
+            raise HTTPException(
+                status_code=404,
+                detail="Account not found.",
+            )
+
+        conn.commit()
+    except HTTPException:
+        raise
+    except Exception:
+        conn.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to update profile.",
+        )
+    finally:
+        conn.close()
+
+    # Audit failure must not misreport a committed profile update.
+    try:
+        _audit_event(
+            "PROFILE_UPDATED",
+            actor=current_user["id"],
+            target=current_user["id"],
+            details={"field": "full_name"},
+        )
+    except Exception:
+        pass
+
+    return {
+        "success": True,
+        "full_name": full_name,
+    }
 
 # =========================================================
 # ADMIN: CREATE USER
@@ -1459,10 +1533,11 @@ async def list_users(
                 id, username, full_name, role, is_active, is_deleted,
                 deleted_at, deletion_reason, created_at, last_login
             FROM users
+            WHERE role <> 'ADMIN'
         """
 
         if not include_deleted:
-            query += " WHERE is_deleted = 0"
+            query += " AND is_deleted = 0"
 
         query += " ORDER BY id"
 
@@ -1495,6 +1570,12 @@ async def get_user_permissions(
     if not target:
         raise HTTPException(status_code=404, detail="User not found.")
 
+    if target["role"] == "ADMIN" and user_id != current_admin["id"]:
+        raise HTTPException(
+            status_code=403,
+            detail="You cannot inspect another administrator's private permissions.",
+        )
+
     role = target["role"]
     overrides = get_user_permission_overrides(user_id)
 
@@ -1523,6 +1604,12 @@ async def update_user_permission(
 
     if not target:
         raise HTTPException(status_code=404, detail="User not found.")
+
+    if target["role"] == "ADMIN":
+        raise HTTPException(
+            status_code=403,
+            detail="Administrator permissions cannot be modified through user management.",
+        )
 
     if permission_key not in ALL_PERMISSION_KEYS:
         raise HTTPException(status_code=400, detail="Unknown permission key.")
@@ -1599,6 +1686,12 @@ async def reset_user_permission(
 
     if not target:
         raise HTTPException(status_code=404, detail="User not found.")
+
+    if target["role"] == "ADMIN":
+        raise HTTPException(
+            status_code=403,
+            detail="Administrator permissions cannot be reset through user management.",
+        )
 
     if permission_key not in ALL_PERMISSION_KEYS:
         raise HTTPException(status_code=400, detail="Unknown permission key.")
@@ -1994,11 +2087,32 @@ async def refresh_token(current_user=Depends(get_current_user)):
 # No service account private key needed — only PROJECT_ID.
 # =========================================================
 
+# ADMIN_ACCOUNT_APPLICATION_WORKFLOW_V1
+class AdminAccountApplicationRequest(BaseModel):
+    id_token: str = Field(min_length=100, max_length=10000)
+    username: str = Field(min_length=3, max_length=50)
+    full_name: str = Field(min_length=2, max_length=100)
+
+
+class AdminApplicationRejectRequest(BaseModel):
+    reason: str | None = Field(default=None, max_length=1000)
+
+
 class FirebaseLoginRequest(BaseModel):
-    id_token: str
-    requested_role: str = Field(default="OPERATOR")
-    admin_username: str | None = Field(default=None, max_length=100)
-    admin_password: str | None = Field(default=None, max_length=128)
+    id_token: str = Field(min_length=100, max_length=10000)
+    # requested_role is intentionally not accepted as an authorization input.
+
+
+
+class FirebaseRegisterRequest(BaseModel):
+    id_token: str = Field(min_length=100, max_length=10000)
+    username: str = Field(min_length=3, max_length=50)
+    full_name: str = Field(min_length=2, max_length=100)
+    role: Literal["OPERATOR", "MAINTENANCE_ENGINEER"]
+
+
+class FirebaseLinkRequest(BaseModel):
+    id_token: str = Field(min_length=100, max_length=10000)
 
 
 def _verify_firebase_token(id_token: str) -> dict:
@@ -2070,161 +2184,591 @@ def _verify_firebase_token(id_token: str) -> dict:
             detail=f"Firebase ID token verification failed: {type(e).__name__}: {e}",
         )
 
-@auth_router.post("/firebase-login")
-async def firebase_login(request: FirebaseLoginRequest, http_request: Request):
-    """Verify Google identity and enforce local-account role/linking rules."""
+@auth_router.post("/firebase-link")
+async def firebase_link(
+    request: FirebaseLinkRequest,
+    http_request: Request,
+    current_user: dict = Depends(get_current_user),
+):
+    """Explicitly link a verified Google identity to the signed-in account."""
     rate_key = _enforce_rate_limit(
-        "firebase_login",
+        "firebase_link",
         http_request,
-        request.id_token[:16],
+        str(current_user["id"]),
         max_attempts=5,
         window_seconds=300,
     )
 
     payload = _verify_firebase_token(request.id_token)
-
-    uid = str(payload.get("user_id") or payload.get("sub") or "").strip()
-    email = str(payload.get("email") or "").strip().lower()
-    name = str(payload.get("name") or email or uid).strip()
     firebase_claims = payload.get("firebase") or {}
     provider = str(firebase_claims.get("sign_in_provider") or "").strip()
 
-    if not uid:
-        raise HTTPException(status_code=401, detail="Firebase identity is missing.")
-    if payload.get("email_verified") is not True:
-        raise HTTPException(status_code=403, detail="A verified Google email is required.")
-    if provider != "google.com":
-        raise HTTPException(status_code=403, detail="Only verified Google sign-in is accepted.")
-    if not email or "@" not in email:
-        raise HTTPException(status_code=401, detail="A valid Google email is required.")
-
-    requested_role = str(request.requested_role or "").strip().upper()
-    if requested_role not in {"ADMIN", "OPERATOR", "MAINTENANCE_ENGINEER"}:
-        raise HTTPException(status_code=400, detail="Invalid requested role.")
-
-    identity = get_firebase_identity(uid)
-    user = None
-
-    if requested_role == "ADMIN":
-        # An admin can only be reached through an existing UID link or an
-        # explicit local-admin credential check. Google identity alone is not
-        # an administrator authorization factor.
-        if identity:
-            user = get_user_by_username(identity["username"])
-            if not user:
-                raise HTTPException(status_code=403, detail="Linked account no longer exists.")
-            if user.get("role") != "ADMIN":
-                raise HTTPException(status_code=403, detail="This Google identity is not linked to an administrator.")
-            if not user.get("is_active") or user.get("is_deleted"):
-                raise HTTPException(status_code=403, detail="Account is inactive.")
-
-            password_snapshot_matches = (
-                identity.get("linked_password_hash") == user.get("password_hash")
-            )
-            if not password_snapshot_matches:
-                if not request.admin_username or not request.admin_password:
-                    raise HTTPException(
-                        status_code=403,
-                        detail={
-                            "code": "ADMIN_LINK_REQUIRED",
-                            "message": "Administrator password changed. Re-authenticate to relink Google.",
-                        },
-                    )
-                if (
-                    request.admin_username.strip().lower() != user["username"].lower()
-                    or not verify_password(request.admin_password, user.get("password_hash"))
-                ):
-                    _record_failure(rate_key)
-                    raise HTTPException(status_code=401, detail="Invalid administrator credentials.")
-                link_firebase_identity(uid, user["id"], user["password_hash"])
-        else:
-            if not request.admin_username or not request.admin_password:
-                raise HTTPException(
-                    status_code=403,
-                    detail={
-                        "code": "ADMIN_LINK_REQUIRED",
-                        "message": "Link Google to an existing administrator using local credentials.",
-                    },
-                )
-
-            candidate = get_user_by_username(request.admin_username.strip())
-            if (
-                not candidate
-                or candidate.get("role") != "ADMIN"
-                or not candidate.get("is_active")
-                or candidate.get("is_deleted")
-                or not verify_password(request.admin_password, candidate.get("password_hash"))
-            ):
-                _record_failure(rate_key)
-                raise HTTPException(status_code=401, detail="Invalid administrator credentials.")
-
-            try:
-                link_firebase_identity(uid, candidate["id"], candidate["password_hash"])
-            except ValueError:
-                raise HTTPException(
-                    status_code=409,
-                    detail="This administrator account or Google identity is already linked elsewhere.",
-                )
-            user = candidate
-
-        if user.get("role") != "ADMIN":
-            raise HTTPException(status_code=403, detail="Administrator role required.")
-
+    if provider == "google.com":
+        if payload.get("email_verified") is not True:
+            raise HTTPException(status_code=403, detail="A verified Google identity is required.")
+    elif provider == "phone":
+        if not payload.get("phone_number"):
+            raise HTTPException(status_code=403, detail="A verified phone identity is required.")
     else:
-        # Non-admin accounts are provisioned only as the explicitly requested
-        # role. Existing local accounts cannot be elevated or role-switched.
-        if identity:
-            user = get_user_by_username(identity["username"])
-            if not user:
-                raise HTTPException(status_code=403, detail="Linked account no longer exists.")
-            if user.get("role") != requested_role:
-                raise HTTPException(status_code=403, detail="Requested role does not match the linked account.")
-            if not user.get("is_active") or user.get("is_deleted"):
-                raise HTTPException(status_code=403, detail="Account is inactive.")
-        else:
-            username_base = email.split("@", 1)[0]
-            username_base = username_base.replace(".", "_").replace("+", "_").lower()[:30]
-            username_base = username_base or f"fb_{uid[:12]}"
+        raise HTTPException(
+            status_code=403,
+            detail="Google or Phone authentication is required.",
+        )
 
-            user = get_user_by_username(username_base)
-            if user:
-                # Never link an unlinked Google identity to an existing local
-                # account based only on a matching email-derived username.
-                raise HTTPException(
-                    status_code=409,
-                    detail="An account with this username already exists. Sign in with your local credentials first.",
-                )
-            else:
-                try:
-                    create_user(
-                        username=username_base,
-                        full_name=name or username_base,
-                        password_hash=hash_password(secrets.token_urlsafe(32)),
-                        role=requested_role,
-                    )
-                    user = get_user_by_username(username_base)
-                except Exception:
-                    # Fail closed. Never link a Google identity to an account
-                    # created by another registration attempt.
-                    raise HTTPException(
-                        status_code=409,
-                        detail="Could not safely create the account. Please try again.",
-                    )
+    uid = str(payload.get("user_id") or payload.get("sub") or "").strip()
+    if not uid or len(uid) > 128:
+        raise HTTPException(status_code=401, detail="Firebase identity is invalid.")
 
-            if not user:
-                raise HTTPException(status_code=500, detail="Account creation did not complete.")
+    existing = get_firebase_identity(uid)
+    if existing and int(existing["user_id"]) != int(current_user["id"]):
+        raise HTTPException(
+            status_code=409,
+            detail="This Google identity is already linked to another account.",
+        )
 
-            try:
-                link_firebase_identity(uid, user["id"], user["password_hash"])
-            except ValueError:
-                raise HTTPException(status_code=409, detail="Google identity is already linked.")
+    account = get_user_by_username(current_user["username"])
+    if not account or not account.get("password_hash"):
+        raise HTTPException(status_code=401, detail="Account authentication is required.")
 
-    if not user or not user.get("is_active") or user.get("is_deleted"):
+    if not account.get("is_active") or account.get("is_deleted"):
         raise HTTPException(status_code=403, detail="Account is inactive.")
 
-    effective_role = user["role"]
-    if effective_role != requested_role:
-        raise HTTPException(status_code=403, detail="Requested role does not match the account role.")
+    try:
+        link_firebase_identity(uid, account["id"], account["password_hash"])
+    except ValueError:
+        raise HTTPException(
+            status_code=409,
+            detail="This account or Google identity is already linked elsewhere.",
+        )
+
+    _clear_failures(rate_key)
+    _audit_event(
+        "FIREBASE_IDENTITY_LINKED",
+        actor=account["username"],
+        target=account["id"],
+        details={"provider": provider},
+    )
+
+    return {"linked": True, "message": "Google identity linked successfully."}
+
+
+
+
+@auth_router.post("/firebase-register")
+async def firebase_register(request: FirebaseRegisterRequest, http_request: Request):
+    """Register a new account using a verified Google or Phone Firebase UID."""
+    rate_key = _enforce_rate_limit(
+        "firebase_register",
+        http_request,
+        request.username,
+        max_attempts=5,
+        window_seconds=900,
+    )
+
+    payload = _verify_firebase_token(request.id_token)
+    firebase_claims = payload.get("firebase") or {}
+    provider = str(firebase_claims.get("sign_in_provider") or "").strip()
+
+    if provider == "google.com":
+        if payload.get("email_verified") is not True:
+            raise HTTPException(status_code=403, detail="Verified Google email required.")
+    elif provider == "phone":
+        if not payload.get("phone_number"):
+            raise HTTPException(status_code=403, detail="Verified phone identity required.")
+    else:
+        raise HTTPException(status_code=403, detail="Google or Phone authentication required.")
+
+    uid = str(payload.get("user_id") or payload.get("sub") or "").strip()
+    if not uid or len(uid) > 128:
+        raise HTTPException(status_code=401, detail="Firebase identity is invalid.")
+
+    if get_firebase_identity(uid):
+        raise HTTPException(status_code=409, detail="This Firebase identity is already registered. Sign in instead.")
+
+    # Internal password hash snapshot is never disclosed or used for Firebase login.
+    internal_hash = hash_password(secrets.token_urlsafe(32))
+
+    try:
+        user_id = create_firebase_registered_user(
+            request.username,
+            request.full_name,
+            internal_hash,
+            request.role,
+            uid,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except Exception:
+        raise HTTPException(status_code=409, detail="Account registration could not be completed.")
+
+    _clear_failures(rate_key)
+    _audit_event(
+        "FIREBASE_REGISTER",
+        actor=request.username,
+        target=user_id,
+        details={"provider": provider, "role": request.role},
+    )
+
+    return {
+        "registered": True,
+        "message": "Account registered successfully. Sign in to continue.",
+    }
+
+
+# ADMIN_ACCOUNT_APPLICATION_WORKFLOW_V1
+@auth_router.post("/admin-application")
+async def submit_admin_application(
+    request: AdminAccountApplicationRequest,
+    http_request: Request,
+):
+    """Submit an admin application; does not create an account or link."""
+    import re
+    from database import (
+        get_connection, _exec, _fetchone, _audit_details,
+        current_timestamp, _begin_transaction, _USE_POSTGRES,
+    )
+
+    rate_key = _enforce_rate_limit(
+        "admin_application",
+        http_request,
+        request.username,
+        max_attempts=5,
+        window_seconds=900,
+    )
+
+    payload = _verify_firebase_token(request.id_token)
+    firebase_claims = payload.get("firebase") or {}
+    provider = str(firebase_claims.get("sign_in_provider") or "").strip()
+
+    if provider == "google.com":
+        if payload.get("email_verified") is not True:
+            raise HTTPException(
+                status_code=403,
+                detail="Verified Google email required.",
+            )
+    elif provider == "phone":
+        if not payload.get("phone_number"):
+            raise HTTPException(
+                status_code=403,
+                detail="Verified phone identity required.",
+            )
+    else:
+        raise HTTPException(
+            status_code=403,
+            detail="Google or Phone authentication required.",
+        )
+
+    uid = str(payload.get("user_id") or payload.get("sub") or "").strip()
+    username = request.username.strip()
+    full_name = request.full_name.strip()
+
+    if not uid or len(uid) > 128:
+        raise HTTPException(status_code=401, detail="Invalid Firebase identity.")
+
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{3,50}", username):
+        raise HTTPException(
+            status_code=422,
+            detail="Username must contain 3-50 letters, numbers, dots, underscores or hyphens.",
+        )
+
+    if len(full_name) < 2:
+        raise HTTPException(status_code=422, detail="Invalid full name.")
+
+    conn = get_connection()
+    try:
+        _begin_transaction(conn)
+
+        existing_identity = _fetchone(
+            conn,
+            "SELECT id FROM firebase_identities WHERE firebase_uid = %s",
+            (uid,),
+        )
+        if existing_identity:
+            raise HTTPException(
+                status_code=409,
+                detail="This Firebase identity is already linked to an account.",
+            )
+
+        existing_user = _fetchone(
+            conn,
+            "SELECT id FROM users WHERE LOWER(username) = LOWER(%s)",
+            (username,),
+        )
+        if existing_user:
+            raise HTTPException(
+                status_code=409,
+                detail="Username is already taken.",
+            )
+
+        existing_application = _fetchone(
+            conn,
+            "SELECT id, status FROM admin_account_applications "
+            "WHERE firebase_uid = %s",
+            (uid,),
+        )
+        if existing_application:
+            raise HTTPException(
+                status_code=409,
+                detail="An application already exists for this Firebase identity.",
+            )
+
+        timestamp = current_timestamp()
+
+        if _USE_POSTGRES:
+            cur = _exec(conn, """
+                INSERT INTO admin_account_applications (
+                    firebase_uid, username, full_name, provider,
+                    status, created_at
+                )
+                VALUES (%s, %s, %s, %s, 'PENDING', %s)
+                RETURNING id
+            """, (uid, username, full_name, provider, timestamp))
+            application_id = cur.fetchone()["id"]
+        else:
+            cur = _exec(conn, """
+                INSERT INTO admin_account_applications (
+                    firebase_uid, username, full_name, provider,
+                    status, created_at
+                )
+                VALUES (%s, %s, %s, %s, 'PENDING', %s)
+            """, (uid, username, full_name, provider, timestamp))
+            application_id = cur.lastrowid
+
+        _audit_details(
+            conn,
+            "ADMIN_APPLICATION_SUBMITTED",
+            username,
+            application_id,
+            {"provider": provider},
+        )
+
+        conn.commit()
+
+    except HTTPException:
+        conn.rollback()
+        raise
+    except Exception:
+        conn.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Application could not be submitted.",
+        )
+    finally:
+        conn.close()
+
+    _clear_failures(rate_key)
+
+    return {
+        "submitted": True,
+        "status": "PENDING",
+        "message": "Your administrator application is awaiting review.",
+    }
+
+
+@auth_router.get("/admin-applications")
+async def list_admin_applications(current_user=Depends(admin_access)):
+    """List pending applications for authorized administrators."""
+    from database import get_connection, _fetchall
+
+    conn = get_connection()
+    try:
+        rows = _fetchall(conn, """
+            SELECT id, username, full_name, provider,
+                   status, created_at
+            FROM admin_account_applications
+            WHERE status = 'PENDING'
+            ORDER BY created_at ASC, id ASC
+        """)
+        return {"applications": rows}
+    finally:
+        conn.close()
+
+
+@auth_router.post("/admin-applications/{application_id}/approve")
+async def approve_admin_application(
+    application_id: int,
+    current_user=Depends(admin_access),
+):
+    """Atomically create ADMIN + identity + audit + application state."""
+    import secrets
+    from database import (
+        get_connection, _exec, _fetchone, _audit_details,
+        current_timestamp, _begin_transaction, _USE_POSTGRES,
+    )
+
+    if application_id < 1:
+        raise HTTPException(status_code=422, detail="Invalid application ID.")
+
+    conn = get_connection()
+    try:
+        _begin_transaction(conn)
+
+        application_query = (
+            "SELECT * FROM admin_account_applications WHERE id = %s"
+            + (" FOR UPDATE" if _USE_POSTGRES else "")
+        )
+        application = _fetchone(
+            conn,
+            application_query,
+            (application_id,),
+        )
+
+        if not application:
+            raise HTTPException(status_code=404, detail="Application not found.")
+
+        if application["status"] != "PENDING":
+            raise HTTPException(
+                status_code=409,
+                detail="This application has already been reviewed.",
+            )
+
+        identity = _fetchone(
+            conn,
+            "SELECT id FROM firebase_identities WHERE firebase_uid = %s",
+            (application["firebase_uid"],),
+        )
+        if identity:
+            raise HTTPException(
+                status_code=409,
+                detail="Firebase identity is already linked.",
+            )
+
+        username_exists = _fetchone(
+            conn,
+            "SELECT id FROM users WHERE LOWER(username) = LOWER(%s)",
+            (application["username"],),
+        )
+        if username_exists:
+            raise HTTPException(
+                status_code=409,
+                detail="Username is already taken.",
+            )
+
+        timestamp = current_timestamp()
+        internal_hash = hash_password(secrets.token_urlsafe(32))
+
+        if _USE_POSTGRES:
+            cur = _exec(conn, """
+                INSERT INTO users (
+                    username, full_name, password_hash, role,
+                    is_active, created_at, is_deleted,
+                    deleted_was_active, session_version
+                )
+                VALUES (%s, %s, %s, 'ADMIN', 1, %s, 0, 1, 0)
+                RETURNING id
+            """, (
+                application["username"],
+                application["full_name"],
+                internal_hash,
+                timestamp,
+            ))
+            user_id = cur.fetchone()["id"]
+        else:
+            cur = _exec(conn, """
+                INSERT INTO users (
+                    username, full_name, password_hash, role,
+                    is_active, created_at, is_deleted,
+                    deleted_was_active, session_version
+                )
+                VALUES (%s, %s, %s, 'ADMIN', 1, %s, 0, 1, 0)
+            """, (
+                application["username"],
+                application["full_name"],
+                internal_hash,
+                timestamp,
+            ))
+            user_id = cur.lastrowid
+
+        _exec(conn, """
+            INSERT INTO firebase_identities (
+                firebase_uid, user_id, linked_password_hash, linked_at
+            )
+            VALUES (%s, %s, %s, %s)
+        """, (
+            application["firebase_uid"],
+            user_id,
+            internal_hash,
+            timestamp,
+        ))
+
+        review_cur = _exec(conn, """
+            UPDATE admin_account_applications
+            SET status = 'APPROVED',
+                reviewed_at = %s,
+                reviewed_by = %s
+            WHERE id = %s AND status = 'PENDING'
+        """, (
+            timestamp,
+            str(current_user.get("username", current_user.get("id"))),
+            application_id,
+        ))
+        if review_cur.rowcount != 1:
+            raise HTTPException(
+                status_code=409,
+                detail="Application review state changed.",
+            )
+
+        _audit_details(
+            conn,
+            "ADMIN_APPLICATION_APPROVED",
+            current_user.get("username", str(current_user.get("id"))),
+            user_id,
+            {
+                "application_id": application_id,
+                "username": application["username"],
+            },
+        )
+
+        conn.commit()
+
+        return {
+            "approved": True,
+            "message": "Administrator account approved and created.",
+        }
+
+    except HTTPException:
+        conn.rollback()
+        raise
+    except Exception:
+        conn.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Application approval could not be completed.",
+        )
+    finally:
+        conn.close()
+
+
+@auth_router.post("/admin-applications/{application_id}/reject")
+async def reject_admin_application(
+    application_id: int,
+    request: AdminApplicationRejectRequest,
+    current_user=Depends(admin_access),
+):
+    """Persist a rejection with an auditable reason."""
+    from database import (
+        get_connection, _exec, _fetchone, _audit_details,
+        current_timestamp, _begin_transaction, _USE_POSTGRES,
+    )
+
+    if application_id < 1:
+        raise HTTPException(status_code=422, detail="Invalid application ID.")
+
+    reason = (request.reason or "").strip()
+    if not reason:
+        raise HTTPException(status_code=422, detail="A rejection reason is required.")
+    conn = get_connection()
+    try:
+        _begin_transaction(conn)
+
+        application_query = (
+            "SELECT * FROM admin_account_applications WHERE id = %s"
+            + (" FOR UPDATE" if _USE_POSTGRES else "")
+        )
+        application = _fetchone(
+            conn,
+            application_query,
+            (application_id,),
+        )
+
+        if not application:
+            raise HTTPException(status_code=404, detail="Application not found.")
+
+        if application["status"] != "PENDING":
+            raise HTTPException(
+                status_code=409,
+                detail="This application has already been reviewed.",
+            )
+
+        timestamp = current_timestamp()
+        reviewer = current_user.get("username", str(current_user.get("id")))
+
+        review_cur = _exec(conn, """
+            UPDATE admin_account_applications
+            SET status = 'REJECTED',
+                reviewed_at = %s,
+                reviewed_by = %s,
+                review_reason = %s
+            WHERE id = %s AND status = 'PENDING'
+        """, (timestamp, str(reviewer), reason, application_id))
+        if review_cur.rowcount != 1:
+            raise HTTPException(
+                status_code=409,
+                detail="Application review state changed.",
+            )
+
+        _audit_details(
+            conn,
+            "ADMIN_APPLICATION_REJECTED",
+            reviewer,
+            application_id,
+            {"reason": reason},
+        )
+
+        conn.commit()
+
+        return {
+            "rejected": True,
+            "message": "Administrator application rejected.",
+        }
+
+    except HTTPException:
+        conn.rollback()
+        raise
+    except Exception:
+        conn.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Application rejection could not be completed.",
+        )
+    finally:
+        conn.close()
+
+
+@auth_router.post("/firebase-login")
+async def firebase_login(request: FirebaseLoginRequest, http_request: Request):
+    """Sign in only to an existing account linked to this verified Google UID."""
+    rate_identity = http_request.client.host if http_request.client else "unknown"
+    rate_key = _enforce_rate_limit(
+        "firebase_login",
+        http_request,
+        rate_identity,
+        max_attempts=10,
+        window_seconds=300,
+    )
+
+    payload = _verify_firebase_token(request.id_token)
+    firebase_claims = payload.get("firebase") or {}
+    provider = str(firebase_claims.get("sign_in_provider") or "").strip()
+
+    if payload.get("email_verified") is not True or provider != "google.com":
+        raise HTTPException(
+            status_code=403,
+            detail="A verified Google identity is required.",
+        )
+
+    uid = str(payload.get("user_id") or payload.get("sub") or "").strip()
+    if not uid or len(uid) > 128:
+        raise HTTPException(status_code=401, detail="Firebase identity is invalid.")
+
+    # Exact Firebase UID lookup only. Never create or match accounts by email.
+    identity = get_firebase_identity(uid)
+    if not identity:
+        raise HTTPException(
+            status_code=403,
+            detail="This Firebase identity is not registered in IntelliWatch. Create an account first.",
+        )
+
+    user = get_user_by_username(identity["username"])
+    if not user:
+        raise HTTPException(status_code=403, detail="Linked account no longer exists.")
+
+    if not user.get("is_active") or user.get("is_deleted"):
+        raise HTTPException(status_code=403, detail="Linked account is inactive.")
+
+    account_role = str(user.get("role", "")).upper()
+    if account_role not in VALID_ROLES:
+        raise HTTPException(status_code=403, detail="Linked account has an invalid role.")
 
     _clear_failures(rate_key)
     update_last_login(user["id"])
@@ -2233,18 +2777,18 @@ async def firebase_login(request: FirebaseLoginRequest, http_request: Request):
         "FIREBASE_LOGIN",
         actor=user["username"],
         target=user["id"],
-        details={"provider": provider, "uid": uid, "role": effective_role},
+        details={"provider": provider, "role": account_role},
     )
 
     return {
-        "access_token": create_access_token(user, effective_role),
+        "access_token": create_access_token(user, account_role),
         "token_type": "bearer",
         "expires_in": ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         "user_id": user["id"],
         "username": user["username"],
         "full_name": user["full_name"],
-        "role": effective_role,
-        "account_role": user["role"],
+        "role": account_role,
+        "account_role": account_role,
         "is_restricted_session": False,
     }
 

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import useLang from '../useLang'
+import IntelliWatchLogo from './IntelliWatchLogo'
 import './AboutPage.css'
 
 const CONTENT = {
@@ -469,6 +470,9 @@ function AboutPage() {
   return (
     <main className="about-page">
       <section className="about-hero">
+        <div className="about-brand-mark">
+          <IntelliWatchLogo size={64} />
+        </div>
         <h1>{content.title}</h1>
         <p>{content.subtitle}</p>
       </section>

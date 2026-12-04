@@ -24,8 +24,8 @@ Design goals (per project constraints)
     logs at DEBUG level only, so production logs stay clean.
 3.  Thread-safe -- relay / LCD writes are guarded by a lock because control
     signals can arrive from multiple inference / heartbeat threads.
-4.  Fail-safe default -- on init and on SHUTDOWN all channels de-energize
-    (the safe state for a generic relay module).
+4.  Startup and SHUTDOWN command all channels de-energized. The physically
+    safe outcome must be verified against the actual contact/load wiring.
 
 Hardware wiring reference
 -------------------------
@@ -145,7 +145,8 @@ DEFAULT_RELAY_ACTIVE_LOW = True
 # Channel names mapped to positional relay indices.
 DEFAULT_CHANNEL_NAMES: List[str] = ["MAIN", "DERATE", "AUX", "INDICATOR"]
 
-# Intent -> channel energize map. De-energize = safe state for SHUTDOWN.
+# Intent -> channel energize map. SHUTDOWN commands all channels off;
+# whether this is physically fail-safe depends on the connected load wiring.
 DEFAULT_INTENT_RELAY_MAP: Dict[str, Dict[str, bool]] = {
     "RUN": {"MAIN": True, "DERATE": False, "AUX": False, "INDICATOR": True},
     "DE_RATE": {"MAIN": True, "DERATE": True, "AUX": False, "INDICATOR": True},
@@ -324,10 +325,11 @@ class LCDDisplay:
 # ============================================================
 
 class RelayModule:
-    """Multi-channel relay board with fail-safe de-energize defaults.
+    """Multi-channel relay board with configurable de-energized defaults.
 
     ``active_low`` selects the board polarity. The shadow mode (no RPi.GPIO)
-    keeps an in-memory channel map so behaviour is testable anywhere.
+    keeps an in-memory channel map so behaviour is testable anywhere. The
+    physically safe state depends on external contact/load wiring.
     """
 
     def __init__(
@@ -350,6 +352,8 @@ class RelayModule:
         self._lock = threading.Lock()
         # energize state per pin (False = de-energized = safe default).
         self._state: Dict[int, bool] = {pin: False for pin in self.pins}
+        self.hardware_ready = False
+        self._configured_pins: Set[int] = set()
 
         if not RELAY_AVAILABLE:
             logger.debug(
@@ -363,21 +367,56 @@ class RelayModule:
             _GPIO.setmode(_GPIO.BCM)
             _GPIO.setwarnings(False)
             for pin in self.pins:
-                _GPIO.setup(pin, _GPIO.OUT, initial=_GPIO.HIGH if self.active_low else _GPIO.LOW)
+                _GPIO.setup(
+                    pin,
+                    _GPIO.OUT,
+                    initial=_GPIO.HIGH if self.active_low else _GPIO.LOW,
+                )
+                self._configured_pins.add(pin)
+            self.hardware_ready = len(self._configured_pins) == len(self.pins)
+            if not self.hardware_ready:
+                raise RuntimeError("GPIO setup did not configure every relay pin")
             logger.info(
                 "RelayModule initialised on %d GPIO channels.",
                 len(self.pins),
             )
         except Exception as exc:
-            logger.debug("RelayModule: GPIO setup failed (%s) -- shadow mode.", exc)
+            self.hardware_ready = False
+            logger.error(
+                "RelayModule GPIO initialization failed; physical actuation disabled: %s",
+                exc,
+            )
+            # Best-effort de-energize only pins whose setup completed.
+            self._best_effort_configured_pins_off()
+            if self._configured_pins:
+                try:
+                    _GPIO.cleanup(list(self._configured_pins))
+                except Exception:
+                    logger.debug("GPIO partial-initialization cleanup failed.", exc_info=True)
+            self._configured_pins.clear()
+
+    def _gpio_level(self, energize: bool) -> int:
+        if self.active_low:
+            return _GPIO.LOW if energize else _GPIO.HIGH
+        return _GPIO.HIGH if energize else _GPIO.LOW
+
+    def _best_effort_configured_pins_off(self) -> None:
+        if _GPIO is None:
+            return
+        for pin in list(self._configured_pins):
+            try:
+                _GPIO.output(pin, self._gpio_level(False))
+            except Exception:
+                logger.error(
+                    "Could not command configured GPIO pin %s off.",
+                    pin,
+                    exc_info=True,
+                )
 
     def _write_pin(self, pin: int, energize: bool) -> None:
-        if _GPIO is not None:
-            if self.active_low:
-                level = _GPIO.LOW if energize else _GPIO.HIGH
-            else:
-                level = _GPIO.HIGH if energize else _GPIO.LOW
-            _GPIO.output(pin, level)
+        if self.hardware_ready:
+            _GPIO.output(pin, self._gpio_level(bool(energize)))
+        # In shadow mode this is a software-only desired state.
         self._state[pin] = bool(energize)
 
     # --------------------------------------------------------
@@ -391,19 +430,52 @@ class RelayModule:
         with self._lock:
             self._write_pin(self.pins[idx], energize)
 
-    def apply_state(self, channel_states: Dict[str, bool]) -> None:
-        """Apply a {channel_name: energize} map atomically."""
+    def apply_state(self, channel_states: Dict[str, bool]) -> bool:
+        """Apply a channel map sequentially; return whether GPIO writes occurred.
+
+        Hardware writes are not electrically atomic. If any write fails, make
+        a best-effort attempt to de-energize every configured channel and raise.
+        """
         with self._lock:
-            for name, energize in channel_states.items():
-                idx = self._name_to_index.get(name)
-                if idx is not None:
-                    self._write_pin(self.pins[idx], energize)
+            try:
+                for name, energize in channel_states.items():
+                    idx = self._name_to_index.get(name)
+                    if idx is not None:
+                        self._write_pin(self.pins[idx], energize)
+            except Exception:
+                self._best_effort_all_off_locked()
+                self.hardware_ready = False
+                raise
+            return self.hardware_ready
+
+    def _best_effort_all_off_locked(self) -> None:
+        for pin in self.pins:
+            try:
+                if self.hardware_ready:
+                    _GPIO.output(pin, self._gpio_level(False))
+                self._state[pin] = False
+            except Exception:
+                logger.error(
+                    "Best-effort relay de-energization failed for pin %s.",
+                    pin,
+                    exc_info=True,
+                )
 
     def all_off(self) -> None:
-        """Fail-safe: de-energize every channel."""
+        """Command every relay channel off, attempting all pins before failing."""
         with self._lock:
+            errors = []
             for pin in self.pins:
-                self._write_pin(pin, False)
+                try:
+                    self._write_pin(pin, False)
+                except Exception as exc:
+                    errors.append(exc)
+            if errors:
+                self._best_effort_all_off_locked()
+                self.hardware_ready = False
+                raise RuntimeError(
+                    f"Failed to command {len(errors)} relay channel(s) off"
+                ) from errors[0]
 
     def get_state(self) -> Dict[str, bool]:
         with self._lock:
@@ -413,12 +485,18 @@ class RelayModule:
             }
 
     def close(self) -> None:
-        self.all_off()
-        if _GPIO is not None:
-            try:
-                _GPIO.cleanup()
-            except Exception:
-                pass
+        try:
+            self.all_off()
+        except Exception:
+            logger.exception("RelayModule all-off failed during close.")
+        finally:
+            if _GPIO is not None and self._configured_pins:
+                try:
+                    _GPIO.cleanup(list(self._configured_pins))
+                except Exception:
+                    logger.exception("RelayModule GPIO cleanup failed.")
+            self._configured_pins.clear()
+            self.hardware_ready = False
 
 
 # ============================================================
@@ -428,8 +506,9 @@ class RelayModule:
 class LCDRelayActuator:
     """Map a control intent to relay channel states and an LCD status screen.
 
-    Thread-safe and fail-safe. ``actuate("SHUTDOWN")`` always de-energizes
-    every relay (the safe state) and shows a critical status.
+    Thread-safe. ``actuate("SHUTDOWN")`` commands every relay channel off
+    and shows a critical status. The physical safety outcome depends on the
+    external relay/contact wiring and must be verified on the actual rig.
     """
 
     def __init__(
@@ -448,9 +527,18 @@ class LCDRelayActuator:
         self._last_intent: str = "RUN"
         self._last_status: str = "NORMAL"
 
-        # Fail-safe on boot: everything off, idle screen.
-        self.relay.all_off()
-        self._render_idle()
+        # Fail-safe on boot: attempt all-off, but retain a registered shadow
+        # adapter if hardware is unavailable or initialization is incomplete.
+        try:
+            self.relay.all_off()
+        except Exception:
+            logger.exception(
+                "Initial relay all-off failed; physical actuation is disabled."
+            )
+        try:
+            self._render_idle()
+        except Exception:
+            logger.exception("Initial LCD idle-screen update failed.")
 
     # --------------------------------------------------------
     # core actuation
@@ -474,27 +562,54 @@ class LCDRelayActuator:
             if status:
                 self._last_status = str(status).upper()
 
-            self.relay.apply_state(relay_map)
-            self.lcd.show_status(lcd_lines[0], lcd_lines[1] if len(lcd_lines) > 1 else "")
+            gpio_command_issued = self.relay.apply_state(relay_map)
+            lcd_updated = True
+            try:
+                self.lcd.show_status(
+                    lcd_lines[0],
+                    lcd_lines[1] if len(lcd_lines) > 1 else "",
+                )
+            except Exception:
+                # A display fault must not cause a successful GPIO command to
+                # be retried as though relay delivery failed.
+                lcd_updated = False
+                logger.exception(
+                    "LCD update failed after relay command %s.",
+                    intent,
+                )
 
         logger.info(
-            "LCDRelayActuator actuated: intent=%s relays=%s",
-            intent, self.relay.get_state(),
+            "LCDRelayActuator command processed: intent=%s gpio_issued=%s relays=%s",
+            intent, gpio_command_issued, self.relay.get_state(),
         )
         return {
             "intent": intent,
             "relays": self.relay.get_state(),
             "lcd": self.lcd.render(),
+            "hardware_ready": self.relay.hardware_ready,
+            "gpio_command_issued": gpio_command_issued,
+            "lcd_updated": lcd_updated,
+            "physical_outcome_verified": False,
             "timestamp": _now_iso(),
         }
 
     def emergency_stop(self) -> Dict[str, Any]:
-        """Unconditional fail-safe: all relays off, critical screen."""
+        """Command all relay channels off and show the critical screen."""
+        relay_error = None
         with self._lock:
-            self.relay.all_off()
+            try:
+                self.relay.all_off()
+            except Exception as exc:
+                relay_error = exc
+                logger.exception("Emergency relay all-off command failed.")
             self._last_intent = "SHUTDOWN"
-            self.lcd.show_status("EMERGENCY STOP", "STATUS : CRITICAL")
-        logger.warning("LCDRelayActuator EMERGENCY STOP -- all relays de-energized.")
+            try:
+                self.lcd.show_status("EMERGENCY STOP", "STATUS : CRITICAL")
+            except Exception:
+                logger.exception("Emergency-stop LCD update failed.")
+        logger.warning("LCDRelayActuator emergency-stop request processed.")
+        if relay_error is not None:
+            raise relay_error
         return {
             "intent": "SHUTDOWN",
             "relays": self.relay.get_state(),
@@ -530,9 +645,19 @@ class LCDRelayActuator:
             }
 
     def close(self) -> None:
-        self.emergency_stop()
-        self.lcd.close()
-        self.relay.close()
+        try:
+            self.emergency_stop()
+        except Exception:
+            logger.exception("Emergency stop during actuator close was incomplete.")
+        finally:
+            try:
+                self.lcd.close()
+            except Exception:
+                logger.exception("LCD close failed.")
+            try:
+                self.relay.close()
+            except Exception:
+                logger.exception("Relay close failed.")
 
 
 # ============================================================
@@ -599,11 +724,18 @@ class LCDRelayEdgeAdapter:
 
         try:
             result = self.actuator.actuate(intent)
+            if not result.get("hardware_ready") or not result.get("gpio_command_issued"):
+                return Ack(
+                    self.device_id,
+                    intent,
+                    timestamp,
+                    "SHADOW_ONLY",
+                )
             return Ack(
                 self.device_id,
                 intent,
                 timestamp,
-                f"ACTUATED:{result['intent']}",
+                f"GPIO_COMMAND_ISSUED:{result['intent']}",
             )
         except Exception as exc:
             logger.exception("LCDRelayEdgeAdapter send_command failed: %s", exc)
@@ -613,8 +745,12 @@ class LCDRelayEdgeAdapter:
         try:
             self.actuator.emergency_stop()
         except Exception:
-            pass
+            logger.exception("LCDRelayEdgeAdapter disconnect stop was incomplete.")
         self._connected = False
+
+    def close(self) -> None:
+        self._connected = False
+        self.actuator.close()
 
 
 # ============================================================

@@ -25,6 +25,8 @@ const INTENT_KEY = {
 
 export default function ControlSignalBanner({
   token,
+  role,
+  systemStatus = 'normal',
   operatingMode = 'iot',
 }) {
   const lang = useLang()
@@ -34,9 +36,12 @@ export default function ControlSignalBanner({
     intent: 'RUN',
     alert: null,
   })
+  const [resetting, setResetting] = useState(false)
+  const [resetError, setResetError] = useState('')
 
   const wsRef = useRef(null)
   const reconnectRef = useRef(null)
+  const simulatedCriticalLatchRef = useRef(false)
 
   useEffect(() => {
     let disposed = false
@@ -74,37 +79,16 @@ export default function ControlSignalBanner({
       }
     }
 
-    // Offline demo session: no backend connection.
-    if (token === DEMO_TOKEN) {
+    // Offline demo and simulation modes never connect to the physical IoT path.
+    if (token === DEMO_TOKEN || operatingMode === 'simulation') {
       closeConnection()
-
-      setState({
-        status: 'DEMO',
-        intent: 'RUN',
-        alert: null,
-      })
-
       return () => {
         disposed = true
         closeConnection()
       }
     }
 
-    // Simulation mode: never connect to live backend status.
-    if (operatingMode === 'simulation') {
-      closeConnection()
-
-      setState({
-        status: 'SIMULATION',
-        intent: 'RUN',
-        alert: null,
-      })
-
-      return () => {
-        disposed = true
-        closeConnection()
-      }
-    }
+    simulatedCriticalLatchRef.current = false
 
     // Registered account in IoT mode.
     setState({
@@ -186,7 +170,60 @@ export default function ControlSignalBanner({
     }
   }, [token, operatingMode])
 
+  // Keep demo/simulation safety indicators synchronized without reconnecting
+  // the authenticated IoT WebSocket on every sensor-status update.
+  useEffect(() => {
+    if (token !== DEMO_TOKEN && operatingMode !== 'simulation') return
+    const simulatedStatus =
+      systemStatus === 'critical' ? 'CRITICAL' :
+      ['warning', 'uncertain'].includes(systemStatus) ? 'WARNING' :
+      'NORMAL'
+    if (simulatedStatus === 'CRITICAL') simulatedCriticalLatchRef.current = true
+    const simulatedIntent = simulatedCriticalLatchRef.current
+      ? 'SHUTDOWN'
+      : simulatedStatus === 'WARNING' ? 'DE_RATE' : 'RUN'
+    setState({ status: simulatedStatus, intent: simulatedIntent, alert: null })
+  }, [token, operatingMode, systemStatus])
+
+  async function resetCriticalLatch() {
+    if (resetting || !token) return
+    setResetting(true)
+    setResetError('')
+    if (operatingMode === 'simulation' || token === DEMO_TOKEN) {
+      if (systemStatus !== 'normal') {
+        setResetError(t('banner_reset_failed', lang))
+        setResetting(false)
+        return
+      }
+      simulatedCriticalLatchRef.current = false
+      setState({ status: 'NORMAL', intent: 'RUN', alert: null })
+      setResetting(false)
+      return
+    }
+    try {
+      const response = await fetch(`${API_BASE}/control/reset-critical`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok || data.reset !== true) {
+        throw new Error(typeof data.detail === 'string' ? data.detail : t('banner_reset_failed', lang))
+      }
+      setState({ status: 'NORMAL', intent: 'RUN', alert: null })
+    } catch (error) {
+      setResetError(error?.message || t('banner_reset_failed', lang))
+    } finally {
+      setResetting(false)
+    }
+  }
+
   const { status, intent, alert } = state
+  const canResetCritical =
+    status === 'NORMAL' &&
+    intent === 'SHUTDOWN' &&
+    ['ADMIN', 'MAINTENANCE_ENGINEER'].includes(role) &&
+    (operatingMode === 'iot' || operatingMode === 'simulation' || token === DEMO_TOKEN) &&
+    !!token
 
   const isAlert =
     !!alert || intent === 'SHUTDOWN'
@@ -223,6 +260,18 @@ export default function ControlSignalBanner({
             : ''}
         </span>
       )}
+
+      {canResetCritical && (
+        <button
+          type="button"
+          className="control-banner__reset"
+          onClick={resetCriticalLatch}
+          disabled={resetting}
+        >
+          {resetting ? t('banner_resetting', lang) : t('banner_reset', lang)}
+        </button>
+      )}
+      {resetError && <span className="control-banner__reset-error" role="alert">{resetError}</span>}
     </div>
   )
 }

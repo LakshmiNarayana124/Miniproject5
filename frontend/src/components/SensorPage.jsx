@@ -16,6 +16,7 @@ import {
 } from '../sensors'
 
 import AlertLog from './AlertLog'
+import UiIcon from './UiIcon'
 import MLStatusPanel from './MLStatusPanel'
 
 import { t } from '../i18n'
@@ -116,7 +117,7 @@ function ActionBanner({ status, lang }) {
       bg: '#ef444412',
       border: '#ef444440',
       color: '#ef4444',
-      icon: '🛑',
+      icon: 'critical',
       pulse: true,
     },
 
@@ -126,7 +127,7 @@ function ActionBanner({ status, lang }) {
       bg: '#f59e0b10',
       border: '#f59e0b35',
       color: '#f59e0b',
-      icon: '⚠️',
+      icon: 'critical',
       pulse: false,
     },
 
@@ -136,7 +137,7 @@ function ActionBanner({ status, lang }) {
       bg: '#22c55e0d',
       border: '#22c55e30',
       color: '#22c55e',
-      icon: '✅',
+      icon: 'critical',
       pulse: false,
     },
 
@@ -146,7 +147,7 @@ function ActionBanner({ status, lang }) {
       bg: '#a855f710',
       border: '#a855f730',
       color: '#a855f7',
-      icon: '🔍',
+      icon: 'critical',
       pulse: false,
     },
   }
@@ -169,15 +170,20 @@ function ActionBanner({ status, lang }) {
 
       <div className="action-banner-header">
 
-        <span className="action-banner-icon">
-          {config.icon}
-        </span>
+        <span className="action-banner-icon"><UiIcon icon={config.icon} size={24} /></span>
 
         <span
           className="action-banner-title"
           style={{ color: config.color }}
         >
-          {config.title}
+          {config.title.startsWith('✅') && (
+            <img
+              src="/icons/ui/checklist.png"
+              alt=""
+              style={{ width: 20, height: 20, objectFit: "contain", verticalAlign: "middle", marginRight: 6 }}
+            />
+          )}
+          {config.title.startsWith('✅') ? config.title.replace(/^✅\s*/, '') : config.title}
         </span>
 
       </div>
@@ -200,7 +206,7 @@ function StartupPanel({ lang }) {
     <div className="startup-panel">
 
       <div className="startup-panel-header">
-        <span>🔌</span>
+        <img src="/icons/ui/hour-glass.png" alt="" className="sensor-inline-icon" style={{ width: 20, height: 20, objectFit: "contain", verticalAlign: "middle" }} />
         <span>{t('awaiting_iot', lang)}</span>
       </div>
 
@@ -223,9 +229,7 @@ function IoTPanel({ sensor, lang }) {
 
       <div className="iot-header">
 
-        <span className="iot-icon">
-          🔌
-        </span>
+        <span className="iot-icon"><UiIcon icon="iot" size={24} /></span>
 
         <h3 className="iot-title">
           {t('iot_panel_title', lang)} — {sensor.label}
@@ -311,6 +315,11 @@ function IoTPanel({ sensor, lang }) {
           </span>
 
           <span className="iot-val iot-pending">
+            <img
+              src="/icons/ui/hour-glass.png"
+              alt=""
+              style={{ width: 20, height: 20, objectFit: "contain", verticalAlign: "middle", marginRight: 6 }}
+            />
             {t('iot_awaiting_sig', lang)}
           </span>
         </div>
@@ -336,9 +345,7 @@ function SimulationPanel({ sensor }) {
 
       <div className="iot-header">
 
-        <span className="iot-icon">
-          🧪
-        </span>
+        <span className="iot-icon"><UiIcon icon="lab" size={24} /></span>
 
         <h3 className="iot-title">
           Simulation Mode — {sensor.label}
@@ -464,9 +471,7 @@ export default function SensorPage({
 
         <div className="page-title-left">
 
-          <span className="page-icon">
-            {sensor.icon}
-          </span>
+          <span className="page-icon"><UiIcon icon={sensor.icon} size={36} /></span>
 
           <h1 className="page-title">
             {sensor.label}
@@ -498,8 +503,8 @@ export default function SensorPage({
         }}
       >
         {isSimulation
-          ? '🧪 SIMULATION DATA'
-          : '🔌 IoT / HARDWARE MODE'}
+          ? <><img src="/icons/ui/flask.png" alt="" className="sensor-inline-icon" style={{ width: 20, height: 20, objectFit: "contain", verticalAlign: "middle" }} /> SIMULATION DATA</>
+          : <><UiIcon icon="plug" size={16} /> IoT / HARDWARE MODE</>}
       </div>
 
 
@@ -630,7 +635,7 @@ export default function SensorPage({
       <section className="chart-section">
 
         <h2 className="section-title">
-          📈 {sensor.label} — {t('chart_title', lang)}
+          <img src="/icons/ui/graph-report.png" alt="" className="sensor-inline-icon" style={{ width: 20, height: 20, objectFit: "contain", verticalAlign: "middle" }} /> {sensor.label} — {t('chart_title', lang)}
         </h2>
 
         <div className="chart-legend-row">
@@ -647,9 +652,7 @@ export default function SensorPage({
 
         {data.length === 0 ? (
           <div className="nil-chart nil-chart-lg">
-            <span>
-              {t('chart_awaiting', lang)}
-            </span>
+            <span><img src="/icons/ui/hour-glass.png" alt="" className="sensor-inline-icon" style={{ width: 20, height: 20, objectFit: "contain", verticalAlign: "middle" }} /> {t('chart_awaiting', lang)}</span>
           </div>
         ) : (
           <ResponsiveContainer

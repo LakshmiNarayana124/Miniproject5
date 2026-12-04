@@ -113,6 +113,33 @@ const VISION_TEXT = {
       "Working principle information is unavailable.",
     relevanceUnavailable:
       "IntelliWatch relevance information is unavailable.",
+    visionTab: "Vision Analysis",
+    qrScannerTab: "QR Scanner",
+    enterQrTab: "Enter QR Code",
+    qrTitle: "Equipment QR identification",
+    qrDescription: "Scan the equipment QR label with your camera, or enter its code manually.",
+    startQrScanner: "Start QR scanner",
+    stopQrScanner: "Stop scanner",
+    qrCameraUnsupported: "QR camera scanning is not supported by this browser. Use manual entry instead.",
+    qrCameraUnavailable: "Camera access requires HTTPS or localhost and a supported browser.",
+    qrCameraDenied: "Camera permission was denied. Allow camera access in browser settings.",
+    qrCameraNotFound: "No camera was found on this device.",
+    qrCameraFailed: "Unable to start the QR camera. Please try again or enter the code manually.",
+    qrManualLabel: "Equipment QR code",
+    qrManualPlaceholder: "Enter the equipment QR code",
+    qrLookup: "Find equipment",
+    qrLooking: "Looking up equipment...",
+    qrInvalid: "Enter a valid equipment QR code.",
+    qrUnregistered: "This QR code is not registered to an active equipment record.",
+    qrSessionExpired: "Your session has expired. Please log in again.",
+    qrLookupFailed: "Unable to look up this equipment. Please try again.",
+    qrFound: "Registered equipment found",
+    qrEquipmentId: "Equipment ID",
+    qrEquipmentType: "Equipment type",
+    qrLocation: "Location",
+    qrNoValue: "Not specified",
+    qrFormatNote: "The QR payload must contain the registered QR code text (for example, IW-MOTOR-001).",
+    qrDashboardUnavailable: "This project currently provides the equipment record lookup here; a separate equipment dashboard route is not configured.",
   },
 
   hi: {
@@ -639,6 +666,12 @@ export default function EquipmentVision() {
   const fileInputRef = useRef(null);
   const previewRef = useRef(null);
   const overlayRef = useRef(null);
+  const qrVideoRef = useRef(null);
+  const qrStreamRef = useRef(null);
+  const qrFrameRef = useRef(null);
+  const qrScanActiveRef = useRef(false);
+  const qrScannerRunRef = useRef(0);
+  const qrLookupControllerRef = useRef(null);
 
   const previewUrlRef = useRef("");
   const detectionActiveRef = useRef(false);
@@ -665,6 +698,13 @@ export default function EquipmentVision() {
   const [liveDetection, setLiveDetection] = useState(false);
   const [detectionStatus, setDetectionStatus] = useState("Inactive");
   const [detections, setDetections] = useState([]);
+  const [activeTab, setActiveTab] = useState("vision");
+  const [qrCodeInput, setQrCodeInput] = useState("");
+  const [qrScanning, setQrScanning] = useState(false);
+  const [qrLoading, setQrLoading] = useState(false);
+  const [qrError, setQrError] = useState("");
+  const [qrMessage, setQrMessage] = useState("");
+  const [equipmentRecord, setEquipmentRecord] = useState(null);
 
   // ==========================================
   // COMPONENT CLEANUP
@@ -696,6 +736,14 @@ export default function EquipmentVision() {
 
       stopMediaStream(streamRef.current);
       streamRef.current = null;
+      qrScannerRunRef.current += 1;
+      qrScanActiveRef.current = false;
+      if (qrFrameRef.current) window.cancelAnimationFrame(qrFrameRef.current);
+      qrFrameRef.current = null;
+      stopMediaStream(qrStreamRef.current);
+      qrStreamRef.current = null;
+      qrLookupControllerRef.current?.abort();
+      qrLookupControllerRef.current = null;
 
       if (previewUrlRef.current) {
         URL.revokeObjectURL(previewUrlRef.current);
@@ -703,6 +751,173 @@ export default function EquipmentVision() {
       }
     };
   }, []);
+
+  // ==========================================
+  // EQUIPMENT QR LOOKUP
+  // ==========================================
+
+  function normalizeQrPayload(rawValue) {
+    const value = String(rawValue ?? "").trim();
+    const normalized = value.replace(/^INTELLIWATCH:/i, "").trim();
+    return normalized;
+  }
+
+  function stopQrScanner() {
+    qrScannerRunRef.current += 1;
+    qrScanActiveRef.current = false;
+    if (qrFrameRef.current) {
+      window.cancelAnimationFrame(qrFrameRef.current);
+      qrFrameRef.current = null;
+    }
+    stopMediaStream(qrStreamRef.current);
+    qrStreamRef.current = null;
+    if (qrVideoRef.current) qrVideoRef.current.srcObject = null;
+    setQrScanning(false);
+  }
+
+  async function lookupEquipment(rawValue) {
+    const code = normalizeQrPayload(rawValue);
+    if (!code || code.length > 128 || !/^[A-Za-z0-9][A-Za-z0-9._:-]*$/.test(code)) {
+      setQrError(text("qrInvalid"));
+      setEquipmentRecord(null);
+      return;
+    }
+
+    stopQrScanner();
+    const token = sessionStorage.getItem("iw_token");
+    if (!token) {
+      setQrError(text("qrSessionExpired"));
+      setEquipmentRecord(null);
+      return;
+    }
+
+    qrLookupControllerRef.current?.abort();
+    const controller = new AbortController();
+    qrLookupControllerRef.current = controller;
+    setQrLoading(true);
+    setQrError("");
+    setQrMessage("");
+    setEquipmentRecord(null);
+
+    try {
+      const params = new URLSearchParams({ code });
+      const response = await fetch(`${API_BASE}/equipment/lookup?${params.toString()}`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal,
+      });
+      const data = await response.json().catch(() => ({}));
+      if (controller.signal.aborted) return;
+      if (response.status === 401 || response.status === 403) {
+        setQrError(text("qrSessionExpired"));
+        return;
+      }
+      if (response.status === 404) {
+        setQrError(text("qrUnregistered"));
+        return;
+      }
+      if (!response.ok || !data?.equipment || typeof data.equipment !== "object") {
+        setQrError(getApiErrorMessage(data, text("qrLookupFailed")));
+        return;
+      }
+      setEquipmentRecord(data.equipment);
+      setQrMessage(text("qrFound"));
+      setQrCodeInput(code);
+    } catch (error) {
+      if (error?.name !== "AbortError") setQrError(text("qrLookupFailed"));
+    } finally {
+      if (qrLookupControllerRef.current === controller) {
+        qrLookupControllerRef.current = null;
+        setQrLoading(false);
+      }
+    }
+  }
+
+  async function startQrScanner() {
+    setQrError("");
+    setQrMessage("");
+    setEquipmentRecord(null);
+
+    if (typeof window.BarcodeDetector !== "function") {
+      setQrError(text("qrCameraUnsupported"));
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setQrError(text("qrCameraUnavailable"));
+      return;
+    }
+
+    stopQrScanner();
+    const runId = ++qrScannerRunRef.current;
+    try {
+      const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
+      });
+      if (runId !== qrScannerRunRef.current) {
+        stopMediaStream(stream);
+        return;
+      }
+      qrStreamRef.current = stream;
+      if (!qrVideoRef.current) throw new Error("QR video preview is unavailable.");
+      qrVideoRef.current.srcObject = stream;
+      await qrVideoRef.current.play();
+      qrScanActiveRef.current = true;
+      setQrScanning(true);
+
+      let detecting = false;
+      const scanFrame = async () => {
+        if (!qrScanActiveRef.current) return;
+        const video = qrVideoRef.current;
+        if (video && video.readyState >= 2 && !detecting) {
+          detecting = true;
+          try {
+            const results = await detector.detect(video);
+            if (runId !== qrScannerRunRef.current || !qrScanActiveRef.current) return;
+            const match = results.find((item) => item?.rawValue);
+            if (match?.rawValue) {
+              stopQrScanner();
+              await lookupEquipment(match.rawValue);
+              return;
+            }
+          } catch (error) {
+            if (runId === qrScannerRunRef.current) {
+              setQrError(text("qrCameraFailed"));
+              stopQrScanner();
+            }
+            return;
+          } finally {
+            detecting = false;
+          }
+        }
+        if (qrScanActiveRef.current) {
+          qrFrameRef.current = window.requestAnimationFrame(scanFrame);
+        }
+      };
+      qrFrameRef.current = window.requestAnimationFrame(scanFrame);
+    } catch (error) {
+      if (runId !== qrScannerRunRef.current) return;
+      stopMediaStream(qrStreamRef.current);
+      qrStreamRef.current = null;
+      setQrScanning(false);
+      if (error?.name === "NotAllowedError") setQrError(text("qrCameraDenied"));
+      else if (error?.name === "NotFoundError" || error?.name === "DevicesNotFoundError") setQrError(text("qrCameraNotFound"));
+      else setQrError(text("qrCameraFailed"));
+    }
+  }
+
+  useEffect(() => {
+    if (activeTab === "scanner") return;
+    qrScannerRunRef.current += 1;
+    qrScanActiveRef.current = false;
+    if (qrFrameRef.current) window.cancelAnimationFrame(qrFrameRef.current);
+    qrFrameRef.current = null;
+    stopMediaStream(qrStreamRef.current);
+    qrStreamRef.current = null;
+    if (qrVideoRef.current) qrVideoRef.current.srcObject = null;
+    setQrScanning(false);
+  }, [activeTab]);
 
   // ==========================================
   // OBJECT TRACKING
@@ -1626,8 +1841,33 @@ export default function EquipmentVision() {
         }
 
         .iv-placeholder-icon {
-          font-size: 36px;
+          display: flex;
+          justify-content: center;
           margin-bottom: 12px;
+        }
+
+        .iv-placeholder-image {
+          display: block;
+          width: 76px;
+          height: 76px;
+          object-fit: contain;
+          border-radius: 12px;
+        }
+
+        .iv-qr-heading {
+          display: flex;
+          align-items: center;
+          gap: 11px;
+          min-width: 0;
+        }
+
+        .iv-qr-heading-image {
+          display: block;
+          width: 32px;
+          height: 32px;
+          flex: 0 0 32px;
+          object-fit: contain;
+          border-radius: 6px;
         }
 
         .iv-placeholder strong {
@@ -1856,6 +2096,74 @@ export default function EquipmentVision() {
           margin-top: 3px;
         }
 
+        .iv-tabs {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+          margin: 0 0 18px;
+          padding: 5px;
+          border: 1px solid var(--border);
+          border-radius: 12px;
+          background: var(--bg-card2);
+        }
+        .iv-tab {
+          min-height: 40px;
+          padding: 9px 15px;
+          border: 1px solid transparent;
+          border-radius: 8px;
+          background: transparent;
+          color: var(--text);
+          font: inherit;
+          font-size: 13px;
+          font-weight: 650;
+          cursor: pointer;
+        }
+        .iv-tab[aria-selected="true"] {
+          border-color: var(--border);
+          background: var(--bg-card);
+          color: var(--text-h);
+          box-shadow: 0 2px 8px rgba(15, 23, 42, .06);
+        }
+        .iv-qr-video {
+          display: block;
+          width: 100%;
+          max-height: 420px;
+          min-height: 220px;
+          object-fit: contain;
+          border: 1px dashed var(--border);
+          border-radius: 12px;
+          background: #0b1220;
+        }
+        .iv-qr-form {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+          margin-top: 16px;
+        }
+        .iv-qr-input {
+          flex: 1 1 240px;
+          min-width: 0;
+          min-height: 42px;
+          padding: 10px 12px;
+          border: 1px solid var(--border);
+          border-radius: 9px;
+          background: var(--bg-card2);
+          color: var(--text-h);
+          font: inherit;
+        }
+        .iv-equipment-record {
+          display: grid;
+          gap: 8px;
+          margin-top: 16px;
+          padding: 16px;
+          border: 1px solid var(--border);
+          border-radius: 12px;
+          background: var(--bg-card2);
+          color: var(--text);
+          font-size: 13px;
+        }
+        .iv-equipment-record strong { color: var(--text-h); }
+
         @media (max-width: 640px) {
           .iv-page {
             padding: 20px 13px 34px;
@@ -1875,6 +2183,20 @@ export default function EquipmentVision() {
         }
       `}</style>
 
+      <div className="iv-tabs" role="tablist" aria-label="Equipment tools">
+        <button type="button" className="iv-tab" role="tab" aria-selected={activeTab === "vision"} onClick={() => setActiveTab("vision")}>
+          {text("visionTab")}
+        </button>
+        <button type="button" className="iv-tab" role="tab" aria-selected={activeTab === "scanner"} onClick={() => { stopCamera(); setActiveTab("scanner"); }} >
+          {text("qrScannerTab")}
+        </button>
+        <button type="button" className="iv-tab" role="tab" aria-selected={activeTab === "manual"} onClick={() => { stopCamera(); setActiveTab("manual"); }} >
+          {text("enterQrTab")}
+        </button>
+      </div>
+
+      {activeTab === "vision" ? (
+        <>
       <header className="iv-heading">
         <div className="iv-eyebrow">{text("eyebrow")}</div>
 
@@ -1927,7 +2249,13 @@ export default function EquipmentVision() {
 
               {!cameraActive && (
                 <div className="iv-placeholder">
-                  <div className="iv-placeholder-icon">📷</div>
+                  <div className="iv-placeholder-icon">
+                    <img
+                      src="/assets/intelliwatch-camera.png"
+                      alt=""
+                      className="iv-placeholder-image"
+                    />
+                  </div>
 
                   <strong>{text("noImage")}</strong>
 
@@ -2145,6 +2473,74 @@ export default function EquipmentVision() {
             {text("disclaimer")}
           </p>
         </div>
+      )}
+        </>
+      ) : (
+        <section className="iv-panel" aria-label={text("qrTitle")}>
+          <div className="iv-panel-heading">
+            <div className="iv-qr-heading">
+              <img
+                src="/assets/intelliwatch-qr-code.png"
+                alt=""
+                className="iv-qr-heading-image"
+              />
+              <h2>{text("qrTitle")}</h2>
+            </div>
+            <span className="iv-status">
+              <span className={`iv-status-dot ${qrScanning ? "active" : ""}`} />
+              {qrScanning ? text("cameraActive") : text("cameraInactive")}
+            </span>
+          </div>
+          {activeTab === "scanner" ? (
+            <>
+              <p className="iv-note">{text("qrDescription")}</p>
+              <video ref={qrVideoRef} className="iv-qr-video" autoPlay playsInline muted aria-label={text("qrTitle")} />
+              <div className="iv-actions">
+                {!qrScanning ? (
+                  <button type="button" className="iv-button iv-button-primary" onClick={startQrScanner} disabled={qrLoading}>
+                    {text("startQrScanner")}
+                  </button>
+                ) : (
+                  <button type="button" className="iv-button iv-button-stop" onClick={stopQrScanner}>
+                    {text("stopQrScanner")}
+                  </button>
+                )}
+              </div>
+              <p className="iv-note">{text("qrFormatNote")}</p>
+            </>
+          ) : (
+            <>
+              <p className="iv-note">{text("qrDescription")}</p>
+              <form className="iv-qr-form" onSubmit={(event) => { event.preventDefault(); lookupEquipment(qrCodeInput); }}>
+                <input
+                  className="iv-qr-input"
+                  type="text"
+                  value={qrCodeInput}
+                  onChange={(event) => setQrCodeInput(event.target.value)}
+                  placeholder={text("qrManualPlaceholder")}
+                  aria-label={text("qrManualLabel")}
+                  maxLength={128}
+                  autoComplete="off"
+                />
+                <button type="submit" className="iv-button iv-button-primary" disabled={qrLoading}>
+                  {qrLoading ? text("qrLooking") : text("qrLookup")}
+                </button>
+              </form>
+              <p className="iv-note">{text("qrFormatNote")}</p>
+            </>
+          )}
+          {qrMessage && <div className="iv-message iv-success" role="status">{qrMessage}</div>}
+          {qrError && <div className="iv-message iv-error" role="alert">{qrError}</div>}
+          {equipmentRecord && (
+            <div className="iv-equipment-record" aria-live="polite">
+              <strong>{equipmentRecord.name || text("qrFound")}</strong>
+              <div>{text("qrEquipmentId")}: {equipmentRecord.equipment_id}</div>
+              <div>{text("qrEquipmentType")}: {equipmentRecord.equipment_type || text("qrNoValue")}</div>
+              <div>{text("qrLocation")}: {equipmentRecord.location || text("qrNoValue")}</div>
+              <p className="iv-note">{text("qrDashboardUnavailable")}</p>
+            </div>
+          )}
+        </section>
       )}
     </main>
   );

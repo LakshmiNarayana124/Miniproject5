@@ -94,23 +94,34 @@ def test_critical_latch_prevents_downgrade():
 
 
 @pytest.mark.skipif(not _HAS_EC, reason="equipment_controller not available")
-def test_critical_latch_releases_on_normal():
-    """When status returns to NORMAL, CRITICAL latch is released and RUN is dispatched."""
+def test_critical_latch_requires_authorized_manual_reset():
+    """NORMAL clears the observed fault, but only an authorized reset releases SHUTDOWN."""
     import database
+
+    class DeliveredIoT:
+        def relay(self, intent):
+            return True
+
     with tempfile.TemporaryDirectory() as tmp:
         db_path = os.path.join(tmp, "latch_release_test.db")
         orig = getattr(database, "_DB_PATH", None)
         database._DB_PATH = db_path
         try:
             database.initialize_database()
-            ec = EquipmentController()
-            ec.on_status("CRITICAL", session=ADMIN_SESSION)
+            ec = EquipmentController(iot_layer=DeliveredIoT())
+            ec.on_status("CRITICAL")
             assert ec.latched_intent == "SHUTDOWN"
 
-            # Release via NORMAL
-            ec.on_status("NORMAL", session=ADMIN_SESSION)
-            assert ec.latched_intent == "RUN", \
-                "After CRITICAL→NORMAL, latched intent must change to RUN (Req 3.2)"
+            # A normal reading is necessary, but must not automatically restart.
+            ec.on_status("NORMAL")
+            assert ec.latched_intent == "SHUTDOWN"
+            assert ec.latched_status == "CRITICAL"
+
+            result = ec.reset_critical_latch(ADMIN_SESSION)
+            assert result["reset"] is True
+            assert result["intent"] == "RUN"
+            assert ec.latched_intent == "RUN"
+            assert ec.latched_status == "NORMAL"
         finally:
             if orig is not None:
                 database._DB_PATH = orig

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import UiIcon from './UiIcon'
 
 import { mlEngine } from '../mlEngine'
 import { SENSORS } from '../sensors'
@@ -394,7 +395,10 @@ export default function MLStatusPanel({
 
         <div>
           <h3 className="ml-panel-title">
-            {tl('title', lang)}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <UiIcon icon="brain" size={24} />
+              {tl('title', lang)}
+            </span>
           </h3>
 
           <p className="ml-panel-sub">
@@ -479,11 +483,11 @@ export default function MLStatusPanel({
                 <div className="ml-card-top">
 
                   <span className="ml-card-icon">
-                    {sensor.icon}
+                    <UiIcon icon={sensor.icon} size={20} />
                   </span>
 
                   <span className="ml-card-label">
-                    {sensor.label}
+                    {t(`nav_${key}`, lang)}
                   </span>
 
                   <ConfidenceRing value={confidence} />

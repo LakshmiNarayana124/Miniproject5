@@ -1,5 +1,5 @@
-﻿
-import { useState, useEffect, useRef } from 'react'
+
+import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import {
   BrowserRouter,
   Routes,
@@ -25,18 +25,22 @@ import {
   statusLabel,
 } from './sensors'
 
+import UiIcon from './components/UiIcon'
 import Navbar from './components/Navbar'
-import SensorPage from './components/SensorPage'
+const SensorPage = lazy(() => import('./components/SensorPage'))
+const HistoryPage = lazy(() => import('./components/HistoryPage'))
 import AlertLog from './components/AlertLog'
-import SensorExplorer from './components/SensorExplorer'
+const SensorExplorer = lazy(() => import('./components/SensorExplorer'))
 import LoginPage from './components/LoginPage'
 import TenderLeaderboard from './components/TenderLeaderboard'
 import Chatbot from './components/Chatbot'
-import AboutPage from './components/AboutPage'
+const AboutPage = lazy(() => import('./components/AboutPage'))
 import MLStatusPanel from './components/MLStatusPanel'
 import ControlSignalBanner from './components/ControlSignalBanner'
-import UserManagement from './components/UserManagement'
-import EquipmentVision from './components/VisionEquipment'
+const UserManagement = lazy(() => import('./components/UserManagement'))
+const EquipmentVision = lazy(() => import('./components/VisionEquipment'))
+const ProfilePage = lazy(() => import('./components/ProfilePage'))
+const SettingsPage = lazy(() => import('./components/SettingsPage'))
 
 import { t } from './i18n'
 import useLang from './useLang'
@@ -181,9 +185,7 @@ function SensorCard({
 
       <div className="card-header">
         <div className="card-title-row">
-          <span className="card-icon">
-            {sensor.icon}
-          </span>
+          <span className="card-icon"><UiIcon icon={sensor.icon} size={24} /></span>
 
           <h2 className="card-title">
             {sensor.label}
@@ -360,35 +362,35 @@ function SystemStatusOverview({
 
   const statusInfo = {
     normal: {
-      icon: '\u2705',
+      icon: 'safety_shield',
       titleKey: 'sys_overview_normal',
       msgKey: 'sys_msg_normal',
       color: '#22c55e',
     },
 
     warning: {
-      icon: '\u26A0\uFE0F',
+      icon: 'warning',
       titleKey: 'sys_overview_warning',
       msgKey: 'sys_msg_warning',
       color: '#f59e0b',
     },
 
     critical: {
-      icon: '\uD83D\uDED1',
+      icon: 'critical',
       titleKey: 'sys_overview_critical',
       msgKey: 'sys_msg_critical',
       color: '#ef4444',
     },
 
     uncertain: {
-      icon: '\uD83D\uDD0D',
+      icon: 'safety_shield',
       titleKey: 'sys_overview_uncertain',
       msgKey: 'sys_msg_awaiting',
       color: '#a855f7',
     },
 
     'awaiting-iot': {
-      icon: '\uD83D\uDD0C',
+      icon: 'safety_shield',
       titleKey: 'sys_overview_awaiting',
       msgKey: 'sys_msg_awaiting',
       color: '#94a3b8',
@@ -404,14 +406,14 @@ function SystemStatusOverview({
     polling: '\uD83D\uDFE1 Polling',
     connecting: '\uD83D\uDD35 Connecting\u2026',
     offline: '\uD83D\uDD34 Offline',
-    demo: '\uD83E\uDDEA Demo Simulation',
-    simulation: '\uD83E\uDDEA Simulation',
+    demo: <><img src="/icons/ui/flask.png" alt="" style={{ width: 16, height: 16, objectFit: "contain", verticalAlign: "middle", marginRight: 4 }} /> Demo Simulation</>,
+    simulation: 'Simulation',
   }[connectionStatus] || ''
 
   const sourceLabel =
     operatingMode === 'simulation'
-      ? '🧪 Simulation Mode'
-      : '🔌 IoT / Hardware Mode'
+      ? <><UiIcon icon="cube" size={16} /> Simulation Mode</>
+      : 'IoT / Hardware Mode'
 
   return (
     <div
@@ -426,9 +428,7 @@ function SystemStatusOverview({
       }}
     >
       <div className="system-overview-left">
-        <span className="system-overview-icon">
-          {info.icon}
-        </span>
+        <span className="system-overview-icon"><UiIcon icon={info.icon} size={34} /></span>
 
         <div>
           <h2
@@ -448,8 +448,8 @@ function SystemStatusOverview({
                 opacity: 0.75,
               }}
             >
-              {sourceLabel}
-              {connLabel ? ` · ${connLabel}` : ''}
+              {operatingMode === 'simulation' ? sourceLabel : <><UiIcon icon="plug" size={16} /> IoT / Hardware Mode</>}
+              {connLabel ? <>{" \u00B7 "}{connLabel}</> : ''}
             </span>
           </p>
         </div>
@@ -482,9 +482,7 @@ function SystemStatusOverview({
                 borderColor: `${color}30`,
               }}
             >
-              <span style={{ fontSize: 18 }}>
-                {sensor.icon}
-              </span>
+              <span className="system-mini-icon"><UiIcon icon={sensor.icon} size={20} /></span>
 
               <span className="system-mini-label">
                 {sensor.label}
@@ -570,7 +568,7 @@ function LastSessionBanner({ user }) {
       aria-live="polite"
     >
       <span className="lsb-icon">
-        \uD83D\uDD52
+        <img src="/icons/ui/last-session-timezone.png" alt="" style={{ width: 18, height: 18, objectFit: "contain", display: "block" }} />
       </span>
 
       <span className="lsb-text">
@@ -685,6 +683,7 @@ function ProtectedLayout({
         isLightMode={isLightMode}
         onToggleTheme={onToggleTheme}
         user={user}
+        token={token}
         onLogout={onLogout}
         operatingMode={operatingMode}
         onOperatingModeChange={onOperatingModeChange}
@@ -693,6 +692,8 @@ function ProtectedLayout({
 
       <ControlSignalBanner
         token={token}
+        role={user?.role}
+        systemStatus={systemStatus}
         operatingMode={operatingMode}
       />
 
@@ -716,6 +717,9 @@ function ProtectedLayout({
 // ROOT APPLICATION
 // ==================================================
 
+
+// Restore the stored UI session when the application reloads.
+// API access still requires a valid stored authentication token.
 export default function App() {
 
   // --------------------------------------------------
@@ -724,8 +728,12 @@ export default function App() {
 
   const [user, setUser] = useState(() => {
     try {
-      const stored = sessionStorage.getItem('iw_user')
-      return stored ? JSON.parse(stored) : null
+      const token = sessionStorage.getItem('iw_token')
+      const storedUser = sessionStorage.getItem('iw_user')
+
+      if (!token || !storedUser) return null
+
+      return JSON.parse(storedUser)
     } catch {
       return null
     }
@@ -752,7 +760,24 @@ export default function App() {
   // APPLICATION UI STATE
   // --------------------------------------------------
 
-  const [isLightMode, setIsLightMode] = useState(true)
+  const [isLightMode, setIsLightMode] = useState(() => {
+    try {
+      return window.localStorage.getItem('intelliwatch-theme') !== 'dark'
+    } catch {
+      return true
+    }
+  })
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        'intelliwatch-theme',
+        isLightMode ? 'light' : 'dark'
+      )
+    } catch {
+      // Theme remains usable if browser storage is unavailable.
+    }
+  }, [isLightMode])
   const [clearTime, setClearTime] = useState(null)
 
   const [alertsByKey, setAlertsByKey] = useState(
@@ -801,6 +826,9 @@ export default function App() {
   // --------------------------------------------------
 
   function handleLogin(userData) {
+    // Every fresh login starts at the Home dashboard.
+    window.history.replaceState(window.history.state, '', '/')
+
     setOperatingMode(DEFAULT_OPERATING_MODE)
 
     setAlertsByKey(createEmptySensorAlerts())
@@ -1039,6 +1067,7 @@ export default function App() {
 
       <ProtectedLayout
         user={user}
+        token={token}
         systemStatus={systemStatus}
         tick={Math.floor(totalPoints / 3)}
         isLightMode={isLightMode}
@@ -1052,6 +1081,7 @@ export default function App() {
         isDemoSession={isDemoSession}
       >
 
+        <Suspense fallback={<div className="main" role="status">Loading IntelliWatch page...</div>}>
         <Routes>
 
           {/* ----------------------------------------
@@ -1103,12 +1133,47 @@ export default function App() {
               SENSOR EXPLORER
           ---------------------------------------- */}
 
+                    <Route
+            path="/history"
+            element={
+              <HistoryPage
+                token={token}
+                data={data}
+                operatingMode={operatingMode}
+                isDemoSession={isDemoSession}
+              />
+            }
+          />
+
           <Route
             path="/explorer"
             element={<SensorExplorer />}
           />
 
 
+          {/* PROFILE */}
+          <Route
+            path="/profile"
+            element={
+              <ProfilePage
+                user={user}
+                isDemoSession={isDemoSession}
+                onUserUpdated={(fullName) => {
+                  const updatedUser = { ...user, full_name: fullName }
+                  setUser(updatedUser)
+                  sessionStorage.setItem('iw_user', JSON.stringify(updatedUser))
+                }}
+              />
+            }
+          />
+
+          {/* SETTINGS */}
+          <Route
+            path="/settings"
+            element={
+              <SettingsPage />
+            }
+          />
           {/* ----------------------------------------
               ABOUT
           ---------------------------------------- */}
@@ -1150,7 +1215,7 @@ export default function App() {
                   <section className="startup-panel">
 
                     <div className="startup-panel-header">
-                      <span>🧪</span>
+                      <span>{'\u{1F9EA}'}</span>
                       <span>Administrator Demo</span>
                     </div>
 
@@ -1180,6 +1245,7 @@ export default function App() {
           />
 
         </Routes>
+        </Suspense>
 
       </ProtectedLayout>
 

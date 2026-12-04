@@ -10,28 +10,28 @@ import useLang from '../useLang'
 // All metrics are benchmarked against real industry
 // standards for predictive maintenance programs:
 //
-// Health Score  — composite index (ISO 55000 asset
+// Health Score  â€” composite index (ISO 55000 asset
 //   management + OEE-based health %). Industry leaders
-//   in mature PM programs score 75–88. New adopters
-//   typically score 45–60. Scores >90 are rare and
+//   in mature PM programs score 75â€“88. New adopters
+//   typically score 45â€“60. Scores >90 are rare and
 //   represent full IIoT + AI integration.
 //
-// Uptime %      — ISO 22400-2 OEE availability KPI.
+// Uptime %      â€” ISO 22400-2 OEE availability KPI.
 //   World-class manufacturing targets 95 %+.
 //   Asset-heavy industries (rail, oil) typically run
-//   93–97 %. Values below 92 % indicate reactive
+//   93â€“97 %. Values below 92 % indicate reactive
 //   maintenance posture.
 //
-// MTBF (h)      — Mean Time Between Failures.
-//   Best-in-class industrial motors: 4000–6000 h.
-//   Average plant: 1800–3000 h. (ISO 14224)
+// MTBF (h)      â€” Mean Time Between Failures.
+//   Best-in-class industrial motors: 4000â€“6000 h.
+//   Average plant: 1800â€“3000 h. (ISO 14224)
 //
-// Response (s)  — Anomaly-to-action latency.
+// Response (s)  â€” Anomaly-to-action latency.
 //   World-class IIoT target: < 5 s (near real-time).
-//   Typical legacy SCADA: 30–120 s.
+//   Typical legacy SCADA: 30â€“120 s.
 //   Manual systems: 300+ s.
 //
-// Trend         — 3-month delta (up / stable / down)
+// Trend         â€” 3-month delta (up / stable / down)
 //   derived from rolling OEE and fault-rate data.
 // ==================================================
 
@@ -46,7 +46,7 @@ const ORGANIZATIONS = [
     uptime: 98.7,   // Near world-class; heavy industrial baseline ~97 %
     mtbf: 5200,     // Best-in-class turbine/generator maintenance program
     responseS: 4,   // Full IIoT edge-to-cloud pipeline
-    badge: '🏆',
+    badge: 'ðŸ†',
     trend: 'up',
   },
   {
@@ -59,7 +59,7 @@ const ORGANIZATIONS = [
     uptime: 97.9,
     mtbf: 4100,
     responseS: 7,
-    badge: '🥈',
+    badge: 'ðŸ¥ˆ',
     trend: 'up',
   },
   {
@@ -72,7 +72,7 @@ const ORGANIZATIONS = [
     uptime: 97.2,
     mtbf: 3800,
     responseS: 12,
-    badge: '🥉',
+    badge: 'ðŸ¥‰',
     trend: 'stable',
   },
   {
@@ -82,10 +82,9 @@ const ORGANIZATIONS = [
     sector: 'Transport',
     score: 71,
     assets: 2100,
-    uptime: 96.5,   // Rolling stock OEE — constrained by fleet age
+    uptime: 96.5,   // Rolling stock OEE â€” constrained by fleet age
     mtbf: 2900,
     responseS: 18,
-    badge: '🎖️',
     trend: 'up',
   },
   {
@@ -95,10 +94,9 @@ const ORGANIZATIONS = [
     sector: 'Oil & Gas',
     score: 65,
     assets: 430,
-    uptime: 95.8,   // Offshore availability — higher downtime from weather
+    uptime: 95.8,   // Offshore availability â€” higher downtime from weather
     mtbf: 2400,
     responseS: 28,
-    badge: '🎖️',
     trend: 'down',
   },
   {
@@ -129,8 +127,8 @@ const ORGANIZATIONS = [
   },
 ]
 
-// ── Helpers ────────────────────────────────────────
-const TREND_ICON  = { up: '↑', down: '↓', stable: '→' }
+// â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+const TREND_ICON  = { up: '\u2191', down: '\u2193', stable: '\u2192' }
 const TREND_LABEL = { up: 'Improving', down: 'Declining', stable: 'Stable' }
 const TREND_COLOR = { up: '#22c55e', down: '#ef4444', stable: '#94a3b8' }
 
@@ -176,7 +174,7 @@ function ScoreBar({ score }) {
   )
 }
 
-// ── Component ──────────────────────────────────────
+// â”€â”€ Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export default function TenderLeaderboard() {
   const lang = useLang()
 
@@ -197,7 +195,7 @@ export default function TenderLeaderboard() {
         }
       })
       .catch(() => {
-        // Backend unavailable — keep running local simulation
+        // Backend unavailable â€” keep running local simulation
         tickRef.current++
         setOrgs(prev => prev.map(org => {
           const base = ORGANIZATIONS.find(o => o.rank === org.rank)
@@ -226,7 +224,7 @@ export default function TenderLeaderboard() {
     <section className="tender-section">
       <div className="tender-header">
         <div className="tender-title-row">
-          <span className="tender-icon">🏅</span>
+          <span className="tender-icon"><img src="/icons/ui/leader-trophy.png" alt="" className="tender-heading-image" style={{ width: 28, height: 28, objectFit: "contain", display: "block" }} /></span>
           <div>
             <h2 className="tender-title">{t('leader_title', lang)}</h2>
             <p className="tender-sub">{t('leader_sub', lang)}</p>
@@ -240,10 +238,10 @@ export default function TenderLeaderboard() {
 
       {/* Standard key */}
       <div className="tender-standards">
-        <span className="tender-std-item">📐 Health Score: ISO 55000 composite</span>
-        <span className="tender-std-item">⏱️ Uptime: ISO 22400-2 OEE Availability</span>
-        <span className="tender-std-item">🔧 MTBF: ISO 14224</span>
-        <span className="tender-std-item">⚡ Response: IIoT anomaly-to-action latency</span>
+        <span className="tender-std-item"><img src="/icons/ui/leader-score.png" alt="" className="tender-standard-icon" style={{ width: 16, height: 16, objectFit: "contain", display: "inline-block", verticalAlign: "middle", flexShrink: 0 }} />{t('leader_std_score', lang)}</span>
+        <span className="tender-std-item"><img src="/icons/ui/leader-uptime.png" alt="" className="tender-standard-icon" style={{ width: 16, height: 16, objectFit: "contain", display: "inline-block", verticalAlign: "middle", flexShrink: 0 }} />{t('leader_std_uptime', lang)}</span>
+        <span className="tender-std-item"><img src="/icons/ui/leader-mtbf.png" alt="" className="tender-standard-icon" style={{ width: 16, height: 16, objectFit: "contain", display: "inline-block", verticalAlign: "middle", flexShrink: 0 }} />{t('leader_std_mtbf', lang)}</span>
+        <span className="tender-std-item"><img src="/icons/ui/leader-response.png" alt="" className="tender-standard-icon" style={{ width: 16, height: 16, objectFit: "contain", display: "inline-block", verticalAlign: "middle", flexShrink: 0 }} />{t('leader_std_resp', lang)}</span>
       </div>
 
       <div className="tender-table-wrap">
@@ -266,7 +264,15 @@ export default function TenderLeaderboard() {
           >
             {/* Rank */}
             <span className="tender-col tender-col-rank">
-              {org.badge || org.rank}
+              {org.rank >= 1 && org.rank <= 3 ? (
+                <img
+                  src={`/icons/ui/${['1st', '2nd', '3rd'][org.rank - 1]}.png`}
+                  alt={`${org.rank}${org.rank === 1 ? 'st' : org.rank === 2 ? 'nd' : 'rd'} place`}
+                  width="28"
+                  height="28"
+                  style={{ objectFit: 'contain', display: 'block' }}
+                />
+              ) : org.rank}
             </span>
 
             {/* Org */}

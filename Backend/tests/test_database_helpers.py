@@ -340,28 +340,26 @@ class TestDatabaseHelpers(unittest.TestCase):
 
         queued = database.get_queued_signals("dev-3")
 
-        # Highest priority (SHUTDOWN, prio 10) comes first.
-        self.assertEqual(len(queued), 2)
+        # The queue is a latest-desired-state store, not a FIFO. The newer
+        # SHUTDOWN supersedes the older RUN so reconnect cannot re-enable it.
+        self.assertEqual(len(queued), 1)
         self.assertEqual(queued[0]["id"], high_id)
         self.assertEqual(queued[0]["intent"], "SHUTDOWN")
-        self.assertEqual(queued[1]["id"], low_id)
-        self.assertEqual(queued[1]["intent"], "RUN")
-        self.assertTrue(all(q["delivered_at"] is None for q in queued))
+        self.assertNotEqual(queued[0]["id"], low_id)
+        self.assertIsNone(queued[0]["delivered_at"])
 
-        # Mark the high-priority signal as delivered.
         delivered = database.mark_signal_delivered(high_id)
         self.assertTrue(delivered)
 
-        # undelivered_only should now return just the low-priority signal.
         remaining = database.get_queued_signals("dev-3")
-        self.assertEqual(len(remaining), 1)
-        self.assertEqual(remaining[0]["id"], low_id)
+        self.assertEqual(remaining, [])
 
-        # Full list includes the delivered one too.
+        # Full list retains the latest delivered row for inspection.
         all_signals = database.get_queued_signals(
             "dev-3", undelivered_only=False
         )
-        self.assertEqual(len(all_signals), 2)
+        self.assertEqual(len(all_signals), 1)
+        self.assertEqual(all_signals[0]["intent"], "SHUTDOWN")
 
     def test_mark_signal_delivered_missing_returns_false(self):
         self.assertFalse(database.mark_signal_delivered(999999))

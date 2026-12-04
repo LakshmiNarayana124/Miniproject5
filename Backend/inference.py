@@ -259,7 +259,7 @@ _STATUS_RANK = {"NORMAL": 0, "WARNING": 1, "CRITICAL": 2}
 def _normalize_status(status: str) -> str:
     """Normalize a status string to uppercase NORMAL/WARNING/CRITICAL."""
     if not status:
-        return "NORMAL"
+        return "WARNING"
     s = str(status).strip().upper()
     if s in ("NORMAL", "WARNING", "CRITICAL"):
         return s
@@ -268,7 +268,8 @@ def _normalize_status(status: str) -> str:
         return "WARNING"
     if s in ("UNAVAILABLE",):
         return "WARNING"
-    return "NORMAL"
+    # Unknown or malformed states must never silently clear a safety warning.
+    return "WARNING"
 
 
 def _most_severe(*statuses: str) -> str:
@@ -394,7 +395,7 @@ def _cold_start_status(feature_vector: List[float], names: List[str]) -> Tuple[s
     """
     engine = get_cold_start_engine()
     if engine is None:
-        return "NORMAL", {}
+        return "WARNING", {"reason": "inference_engine_unavailable"}
 
     try:
         readings = []
@@ -413,7 +414,7 @@ def _cold_start_status(feature_vector: List[float], names: List[str]) -> Tuple[s
         return _normalize_status(raw_status), {}
     except Exception as exc:
         logger.warning("Cold-start inference failed: %s", exc)
-        return "NORMAL", {}
+        return "WARNING", {"reason": "inference_failed"}
 
 
 # ============================================================

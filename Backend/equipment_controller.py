@@ -126,10 +126,14 @@ class EquipmentController:
         self.ack_timeout_s = ack_timeout_s
 
         self._lock = threading.Lock()
+        self._status_lock = threading.Lock()
+        self._delivery_lock = threading.Lock()
         # The currently latched status; while CRITICAL, SHUTDOWN is held
         # and no downgrade is permitted (Req 11.3, Property 30).
         self._latched_status = "NORMAL"
         self._latched_intent = "RUN"
+        self._critical_latched = False
+        self._observed_status = "NORMAL"
 
         # Listeners notified on actuation-failure / fail-safe alerts.
         self._alert_listeners: List[Any] = []
@@ -160,37 +164,87 @@ class EquipmentController:
     # STATUS HANDLER  (Requirement 3.1/3.3/3.4)
     # --------------------------------------------------------
     def on_status(self, status: str, trace: Optional[Any] = None, session: Optional[Dict] = None):
-        """React to a new System_Status by dispatching the mapped intent.
+        """Dispatch automatic safety responses without a human session.
 
-        CRITICAL -> SHUTDOWN (Req 3.1), WARNING -> DE_RATE (Req 3.3),
-        NORMAL -> RUN (Req 3.4).  On CRITICAL -> NORMAL transition a RUN signal
-        restores operation (Req 3.2, Property 12).
+        Only the authenticated ingestion path should call this method. Manual
+        control continues to use dispatch() and its role authorization gate.
+        A CRITICAL latch is released only by reset_critical_latch().
         """
-        status = status.upper() if status else "NORMAL"
-        intent = STATUS_TO_INTENT.get(status, "RUN")
+        with self._status_lock:
+            status = str(status or "WARNING").strip().upper()
+            if status not in STATUS_TO_INTENT:
+                logger.warning("Unknown system status '%s'; treating it as WARNING.", status)
+                status = "WARNING"
 
-        with self._lock:
-            prev_status = self._latched_status
-
-            # CRITICAL latching: while CRITICAL, never downgrade (Req 11.3).
-            if prev_status == "CRITICAL" and status not in ("CRITICAL",):
-                # Only allow the latch to release when status returns to
-                # NORMAL (Req 11.3).  WARNING is refused while latched.
-                if status != "NORMAL":
-                    logger.info(
-                        "CRITICAL latch active; refusing downgrade to %s (%s)",
-                        status, intent,
+            with self._lock:
+                self._observed_status = status
+                if status == "CRITICAL":
+                    self._critical_latched = True
+                elif self._critical_latched:
+                    logger.warning(
+                        "CRITICAL shutdown remains latched; observed status is %s. "
+                        "An authorized manual reset is required.", status,
                     )
-                    return self._latched_intent
+                    return "SHUTDOWN"
 
-        # Dispatch the mapped intent.
-        return self.dispatch(
-            intent=intent,
-            status=status,
-            trace=trace,
-            session=session,
-            priority=INTENT_PRIORITY.get(intent, PRIORITY_RUN),
+            intent = STATUS_TO_INTENT[status]
+            return self.dispatch(
+                intent=intent,
+                status=status,
+                trace=trace,
+                priority=INTENT_PRIORITY[intent],
+                system_generated=True,
+            )
+
+    def reset_critical_latch(self, session: Optional[Dict] = None) -> Dict[str, Any]:
+        """Release a CRITICAL latch only after NORMAL is observed and an
+        authorized operator explicitly requests reset.
+        """
+        if not authorize(session):
+            actor = (session or {}).get("username", "unknown")
+            self._record_rejected("RUN", "NORMAL", actor, "default")
+            self._record_audit(
+                category="rejected_attempt", actor=actor, target="default",
+                detail={"intent": "RESET_CRITICAL", "reason": "unauthorized"},
+            )
+            raise PermissionDenied("Session not authorized to reset CRITICAL shutdown")
+
+        # Serialize reset with incoming status transitions without holding the
+        # state lock across DB writes or hardware I/O.
+        with self._status_lock:
+            with self._lock:
+                if not self._critical_latched:
+                    return {"reset": False, "reason": "not_latched"}
+                if self._observed_status != "NORMAL":
+                    return {
+                        "reset": False,
+                        "reason": "status_not_normal",
+                        "observed_status": self._observed_status,
+                    }
+
+            result = self.dispatch(
+                intent="RUN", status="NORMAL", session=session,
+                priority=PRIORITY_RUN, system_generated=False, update_latch=False,
+            )
+            if not result.get("delivered"):
+                return {
+                    "reset": False,
+                    "reason": "run_command_not_delivered",
+                    "control_signal_id": result.get("control_signal_id"),
+                }
+
+            with self._lock:
+                self._critical_latched = False
+                self._latched_status = "NORMAL"
+                self._latched_intent = "RUN"
+
+        self._record_audit(
+            category="critical_latch_reset",
+            actor=(session or {}).get("username", "unknown"),
+            target="default",
+            detail={"intent": "RUN", "control_signal_id": result.get("control_signal_id")},
         )
+        return {"reset": True, **result}
 
     # --------------------------------------------------------
     # DISPATCH  (Requirements 3.5, 11.2, 13.1, 13.3)
@@ -204,11 +258,15 @@ class EquipmentController:
         priority: Optional[int] = None,
         target_equipment: Optional[str] = None,
         deadline_ms: Optional[int] = None,
+        system_generated: bool = False,
+        update_latch: bool = True,
     ) -> Dict[str, Any]:
         """Dispatch a control signal.
 
-        Enforces the authorization gate (Req 13.3), records an immutable audit
-        entry (Req 13.1), and sends with retry (Req 11.2).  SHUTDOWN carries the
+        Enforces the authorization gate for manual dispatches (Req 13.3),
+        records an immutable audit entry (Req 13.1), and sends with retry
+        (Req 11.2). The internal system-generated safety path is separate.
+        SHUTDOWN carries the
         highest priority and is dispatched within 500 ms when in-process
         (Req 3.5).
         """
@@ -218,7 +276,7 @@ class EquipmentController:
         target_equipment = target_equipment or "default"
 
         # --- Authorization gate (Req 13.3, Property 37) ---
-        if intent in ("SHUTDOWN", "DE_RATE") and not authorize(session):
+        if intent in ("SHUTDOWN", "DE_RATE") and not system_generated and not authorize(session):
             actor = (session or {}).get("username", "unknown")
             self._record_rejected(intent, status, actor, target_equipment)
             self._record_audit(
@@ -231,10 +289,20 @@ class EquipmentController:
                 f"Session not authorized to issue {intent}"
             )
 
-        # --- Update latched state ---
-        with self._lock:
-            self._latched_status = status
-            self._latched_intent = intent
+        # --- Update latched state; CRITICAL always blocks lower-priority work ---
+        if update_latch:
+            with self._lock:
+                if self._critical_latched and intent != "SHUTDOWN":
+                    return {
+                        "control_signal_id": None,
+                        "intent": "SHUTDOWN",
+                        "status": "CRITICAL",
+                        "priority": PRIORITY_SHUTDOWN,
+                        "delivered": False,
+                        "blocked_by_critical_latch": True,
+                    }
+                self._latched_status = status
+                self._latched_intent = intent
 
         # --- Record the control signal row ---
         triggering_params = _trace_params(trace)
@@ -249,7 +317,7 @@ class EquipmentController:
         )
 
         # --- Record immutable audit entry (Req 13.1, Property 35) ---
-        actor = (session or {}).get("username", "system")
+        actor = "system:auto-safety" if system_generated else (session or {}).get("username", "system")
         self._record_audit(
             category="control_dispatch",
             actor=actor,
@@ -272,12 +340,12 @@ class EquipmentController:
             deadline_ms=deadline,
         )
 
-        if not delivered and intent == "SHUTDOWN":
-            # Fail-safe alert within 1 s (Req 11.4).
-            self._raise_alert("fail_safe", {
+        if not delivered:
+            alert_type = "fail_safe" if intent == "SHUTDOWN" else "actuation_failure"
+            self._raise_alert(alert_type, {
                 "intent": intent,
                 "control_signal_id": control_id,
-                "reason": "delivery failed after retries",
+                "reason": "delivery failed after retries or no authenticated IoT device acknowledged",
             })
 
         return {
@@ -307,15 +375,41 @@ class EquipmentController:
         deadline_s = (deadline_ms / 1000.0) if deadline_ms else None
         start = time.monotonic()
 
+        # Commands are delivered in dispatch order. If a WARNING command is
+        # already in flight, CRITICAL SHUTDOWN follows it rather than racing it.
+        with self._delivery_lock:
+            return self._send_with_retry_locked(
+                intent=intent,
+                priority=priority,
+                control_id=control_id,
+                deadline_ms=deadline_ms,
+                start=start,
+                deadline_s=deadline_s,
+            )
+
+    def _send_with_retry_locked(
+        self, intent: str, priority: int, control_id: int,
+        deadline_ms: Optional[int], start: float, deadline_s: Optional[float],
+    ) -> bool:
         for attempt in range(1, self.max_retries + 1):
             # Respect deadline.
             if deadline_s and (time.monotonic() - start) >= deadline_s:
                 break
 
             try:
-                if self.iot_layer is not None:
-                    self.iot_layer.relay(intent)
-                return True
+                if self.iot_layer is None:
+                    logger.error("Cannot deliver %s: IoT layer is not connected.", intent)
+                    return False
+                delivered = bool(self.iot_layer.relay(intent))
+                if delivered:
+                    return True
+                logger.warning(
+                    "Control signal %s was not acknowledged by any authenticated IoT device "
+                    "(attempt %d/%d).",
+                    intent, attempt, self.max_retries,
+                )
+                if attempt < self.max_retries:
+                    time.sleep(self.retry_delay_s)
             except Exception as exc:
                 logger.warning(
                     "Control signal delivery attempt %d/%d failed: %s",
@@ -406,14 +500,17 @@ class EquipmentController:
         """Insert a control_signals row and return its id."""
         conn = database.get_connection()
         try:
-            cursor = conn.execute("""
+            insert_sql = """
                 INSERT INTO control_signals (
                     timestamp, intent, system_status,
                     target_equipment, priority,
                     triggering_params_json, model_version
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            """, (
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """
+            if database._USE_POSTGRES:
+                insert_sql += " RETURNING id"
+            cursor = database._exec(conn, insert_sql, (
                 _now_iso(),
                 intent,
                 status,
@@ -423,7 +520,11 @@ class EquipmentController:
                 model_version,
             ))
             conn.commit()
-            control_id = cursor.lastrowid
+            if database._USE_POSTGRES:
+                row = cursor.fetchone()
+                control_id = row["id"] if isinstance(row, dict) else row[0]
+            else:
+                control_id = cursor.lastrowid
             # Track for ack-timeout checking.
             with self._lock:
                 self._pending_acks[control_id] = time.monotonic()
@@ -465,6 +566,11 @@ class EquipmentController:
     def latched_intent(self) -> str:
         with self._lock:
             return self._latched_intent
+
+    @property
+    def observed_status(self) -> str:
+        with self._lock:
+            return self._observed_status
 
 
 # ============================================================

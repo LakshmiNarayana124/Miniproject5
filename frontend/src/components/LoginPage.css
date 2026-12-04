@@ -25,7 +25,59 @@
 }
 
 /* ── Animated background orbs ────────────────────────────────────────────── */
-.login-bg { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.login-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.login-industrial-bg {
+  background:
+    radial-gradient(circle at 18% 24%, rgba(139, 92, 246, .13), transparent 36%),
+    radial-gradient(circle at 82% 76%, rgba(59, 130, 246, .10), transparent 38%);
+}
+
+.industrial-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(148, 163, 184, .055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, .055) 1px, transparent 1px);
+  background-size: 48px 48px;
+  opacity: .55;
+}
+
+.industrial-labels {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 1fr);
+  align-items: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 5vh 4vw;
+  box-sizing: border-box;
+  color: rgba(167, 139, 250, .20);
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-size: clamp(9px, 1vw, 13px);
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+@media (max-width: 700px) {
+  .industrial-labels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 3vh 3vw;
+    font-size: 9px;
+    letter-spacing: 1px;
+  }
+}
+
 
 .orb { position: absolute; border-radius: 50%; filter: blur(80px); animation: orbDrift 14s ease-in-out infinite alternate; }
 .orb-1 { width:420px;height:420px; background:radial-gradient(circle,#aa3bff44 0%,transparent 70%); top:-100px;left:-80px; animation-duration:16s; }
@@ -645,88 +697,17 @@
   .signin-method-pill:last-child { border-bottom: none; }
 }
 
-/* INTELLIWATCH-FLOATING-PROJECT-BACKGROUND */
-body:has(.signin-panel-3col) {
-    background:
-        radial-gradient(ellipse at 15% 20%, rgba(14, 165, 233, 0.12), transparent 42%),
-        radial-gradient(ellipse at 85% 75%, rgba(99, 102, 241, 0.11), transparent 44%),
-        linear-gradient(135deg, #f7fbff 0%, #eef5fb 52%, #f8faff 100%);
-}
-
-body:has(.signin-panel-3col)::before {
-    content: "";
-    position: fixed;
-    inset: -12%;
-    z-index: 0;
-    pointer-events: none;
-    opacity: 0.62;
-    background-image:
-        radial-gradient(circle, rgba(14, 165, 233, 0.42) 1.4px, transparent 2px),
-        radial-gradient(circle, rgba(99, 102, 241, 0.30) 1.5px, transparent 2.5px),
-        linear-gradient(115deg, transparent 48%, rgba(56, 189, 248, 0.09) 49%, transparent 50%);
-    background-size: 115px 115px, 173px 173px, 100% 100%;
-    background-position: 0 0, 55px 35px, center;
-    animation: intelliwatch-data-drift 38s linear infinite;
-}
-
-body:has(.signin-panel-3col)::after {
-    content: "◉  IoT SENSOR     ⌁  LIVE TELEMETRY       ⚙  PREDICTIVE MAINTENANCE\\A\\A       ∿  VIBRATION ANALYTICS          ◈  AI NETWORK\\A\\A  🌡  TEMPERATURE     ∿  CURRENT MONITORING       ◉  MACHINE HEALTH";
-    white-space: pre;
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    display: flex;
-    align-items: center;
-    justify-content: space-around;
-    padding: 5vh 3vw;
-    box-sizing: border-box;
-    overflow: hidden;
-    color: rgba(14, 116, 144, 0.19);
-    font-family: "Segoe UI", Arial, sans-serif;
-    font-size: clamp(10px, 1.05vw, 15px);
-    font-weight: 600;
-    letter-spacing: 1.4px;
-    line-height: 7.5;
-    text-shadow: 0 0 18px rgba(56, 189, 248, 0.10);
-    animation: intelliwatch-symbol-float 24s ease-in-out infinite alternate;
-}
-
-body:has(.signin-panel-3col) #root {
-    position: relative;
-    z-index: 1;
-}
-
-@keyframes intelliwatch-data-drift {
-    0%   { transform: translate3d(0, 0, 0) rotate(0deg); }
-    50%  { transform: translate3d(1.5%, -1%, 0) rotate(1deg); }
-    100% { transform: translate3d(-1%, 1.5%, 0) rotate(0deg); }
-}
-
-@keyframes intelliwatch-symbol-float {
-    0%   { transform: translate3d(0, 0, 0); }
-    100% { transform: translate3d(0, -14px, 0); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    body:has(.signin-panel-3col)::before,
-    body:has(.signin-panel-3col)::after {
-        animation: none !important;
-    }
-}
-
-@media (max-width: 700px) {
-    body:has(.signin-panel-3col)::before {
-        opacity: 0.35;
-        background-size: 85px 85px, 130px 130px, 100% 100%;
-    }
-
-    body:has(.signin-panel-3col)::after {
-        font-size: 10px;
-        letter-spacing: 0.6px;
-        opacity: 0.65;
-        padding: 3vh 2vw;
-    }
+/* IntelliWatch static industrial background.
+   Login panels remain above this layer. */
+.login-root::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 20% 25%, rgba(139, 92, 246, .08), transparent 35%),
+    radial-gradient(circle at 80% 75%, rgba(59, 130, 246, .07), transparent 38%);
 }
 /* END INTELLIWATCH-FLOATING-PROJECT-BACKGROUND */
 

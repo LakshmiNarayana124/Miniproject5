@@ -116,8 +116,10 @@ app.include_router(chatbot_router)
 
 _controller = None
 _iot_layer = None
+_lcd_relay_adapter = None
 _learning_system = None
 _brain = None
+_app_loop = None
 
 _status_clients: set = set()
 _sensor_clients: list = []
@@ -405,23 +407,34 @@ def _handle_iot_inference_payload(device_id, raw_payload):
 
         # Act on the detected anomaly, not merely read it: map the brain's
         # system status to a control signal and dispatch it so the relays and
-        # LCD respond automatically. Only dispatch on status *change* (dedup
-        # via the controller's latched status) to avoid re-firing every
-        # snapshot. A system session authorises SHUTDOWN / DE_RATE.
+        # LCD respond automatically. Deduplicate against the latest observed
+        # status, not the CRITICAL latch (which intentionally remains latched
+        # after a NORMAL reading until an authorized manual reset).
+        raw_status = str(logger_message or "UNKNOWN").strip().upper()
+        safety_status = raw_status if raw_status in ("NORMAL", "WARNING", "CRITICAL") else "WARNING"
+        if safety_status != raw_status:
+            print(
+                f"[IoT] Non-actionable inference status '{raw_status}' mapped to WARNING safety response."
+            )
+
         if (
             _controller is not None
-            and logger_message in ("NORMAL", "WARNING", "CRITICAL")
-            and logger_message != _controller.latched_status
+            and safety_status != _controller.observed_status
         ):
             try:
                 _controller.on_status(
-                    logger_message,
+                    safety_status,
                     trace=result,
-                    session={
-                        "role": "MAINTENANCE_ENGINEER",
-                        "username": "system-auto-actuation",
-                    },
                 )
+                obs_service.set_current_status(
+                    safety_status,
+                    _controller.latched_intent,
+                )
+                if _app_loop is not None and _app_loop.is_running():
+                    asyncio.run_coroutine_threadsafe(
+                        _push_status_update(),
+                        _app_loop,
+                    )
             except Exception as act_error:
                 print(
                     f"[IoT] Auto-actuation failed for "
@@ -433,6 +446,16 @@ def _handle_iot_inference_payload(device_id, raw_payload):
             f"[IoT] Brain processing failed for "
             f"'{device_id}': {error}"
         )
+        # A failed inference cycle must not be interpreted as NORMAL. Request
+        # the warning response; a latched CRITICAL state still dominates it.
+        if _controller is not None and _controller.observed_status != "WARNING":
+            try:
+                _controller.on_status("WARNING", trace={"reason": "inference_pipeline_error"})
+                obs_service.set_current_status("WARNING", _controller.latched_intent)
+                if _app_loop is not None and _app_loop.is_running():
+                    asyncio.run_coroutine_threadsafe(_push_status_update(), _app_loop)
+            except Exception as act_error:
+                print(f"[IoT] Warning safety response failed for '{device_id}': {act_error}")
 
 
 # ============================================================
@@ -496,9 +519,12 @@ async def _authenticate_websocket(websocket):
 async def startup():
     global _controller
     global _iot_layer
+    global _lcd_relay_adapter
     global _learning_system
     global _brain
+    global _app_loop
 
+    _app_loop = asyncio.get_running_loop()
     database.initialize_database()
     initialize_auth_security()
 
@@ -561,9 +587,9 @@ async def startup():
             create_lcd_relay_actuator,
         )
 
-        # Flow 2 (app -> hardware): register the LCD + relay actuator as an
-        # HTTP edge device and authenticate it so EquipmentController
-        # dispatches reach the physical relays and display via relay().
+        # Flow 2 (app -> actuator): retain the local LCD + relay adapter in
+        # the standard IoT registration path. The adapter reports SHADOW_ONLY
+        # unless every configured GPIO output is ready.
         _lcd_relay_adapter = LCDRelayEdgeAdapter(
             device_id="lcd-relay-01",
             actuator=create_lcd_relay_actuator(),
@@ -583,10 +609,16 @@ async def startup():
                 _lcd_handshake.device_id,
                 _lcd_handshake.device_credential,
             )
-            print(
-                "[startup] LCD+relay actuator registered & "
-                "authenticated (app->hardware control flow ready)"
-            )
+            if _lcd_relay_adapter.actuator.relay.hardware_ready:
+                print(
+                    "[startup] LCD+relay adapter registered/authenticated; "
+                    "GPIO outputs configured (physical load feedback unavailable)"
+                )
+            else:
+                print(
+                    "[startup] LCD+relay adapter registered/authenticated in "
+                    "SHADOW_ONLY mode; physical GPIO actuation disabled"
+                )
     except Exception as error:
         print(
             f"[startup] LCD+relay actuator init warning: {error}"
@@ -628,7 +660,13 @@ async def shutdown():
         try:
             _iot_layer.stop_heartbeat()
         except Exception:
-            pass
+            print("[shutdown] IoT heartbeat shutdown failed.")
+
+    if _lcd_relay_adapter is not None:
+        try:
+            _lcd_relay_adapter.close()
+        except Exception:
+            print("[shutdown] LCD/relay actuator cleanup failed.")
 
     for ws in list(_sensor_clients):
         try:
@@ -1023,6 +1061,111 @@ async def get_current():
     )
 
 
+
+@app.get(
+    "/sensors/history",
+    tags=["Sensors"],
+    dependencies=[Depends(sensor_access)],
+)
+async def get_sensor_history_endpoint(
+    sensor: Optional[str] = Query(None),
+    start: Optional[str] = Query(None),
+    end: Optional[str] = Query(None),
+    limit: int = Query(100, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+):
+    allowed_sensors = {"vibration", "temperature", "current"}
+
+    if sensor and sensor not in allowed_sensors:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported sensor name.",
+        )
+
+    from datetime import datetime
+
+    parsed_dates = {}
+
+    for label, value in (("start", start), ("end", end)):
+        if value:
+            try:
+                parsed_dates[label] = datetime.fromisoformat(
+                    value.replace("Z", "+00:00")
+                )
+            except (TypeError, ValueError):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Invalid {label} date/time. Use ISO 8601.",
+                )
+
+    if start and end:
+        start_value = parsed_dates["start"]
+        end_value = parsed_dates["end"]
+
+        if start_value.tzinfo != end_value.tzinfo:
+            start_value = start_value.replace(tzinfo=None)
+            end_value = end_value.replace(tzinfo=None)
+
+        if start_value >= end_value:
+            raise HTTPException(
+                status_code=400,
+                detail="The end date must be later than the start date.",
+            )
+
+    result = database.get_sensor_history(
+        sensor_name=sensor,
+        start=start,
+        end=end,
+        limit=limit,
+        offset=offset,
+    )
+
+    items = []
+
+    for row in result.get("items", []):
+        metadata = row.get("metadata_json") or {}
+
+        if isinstance(metadata, str):
+            try:
+                metadata = json.loads(metadata)
+            except (TypeError, ValueError):
+                metadata = {}
+
+        if not isinstance(metadata, dict):
+            metadata = {}
+
+        raw_source = str(
+            metadata.get("source", "")
+        ).strip().lower()
+
+        measurement_type = str(
+            metadata.get("measurement_type", "")
+        ).strip().lower()
+
+        if raw_source == "hardware":
+            source_label = "hardware"
+        elif raw_source == "simulation" or "simulated" in measurement_type:
+            source_label = "simulation"
+        else:
+            source_label = "persisted-unclassified"
+
+        items.append({
+            "id": row.get("id"),
+            "timestamp": row.get("timestamp"),
+            "sensor_name": row.get("sensor_name"),
+            "value": row.get("value"),
+            "unit": row.get("unit"),
+            "axis": row.get("axis"),
+            "quality": row.get("quality"),
+            "source": source_label,
+        })
+
+    return {
+        "items": items,
+        "total": result.get("total", 0),
+        "limit": limit,
+        "offset": offset,
+    }
 @app.get(
     "/sensors/all",
     tags=["Sensors"],
@@ -1127,6 +1270,55 @@ async def sensor_stream(websocket: WebSocket):
 
 
 # ============================================================
+# EQUIPMENT QR REGISTRY
+# ============================================================
+
+class EquipmentRegisterRequest(BaseModel):
+    equipment_id: str = Field(..., min_length=1, max_length=80, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
+    qr_code: str = Field(..., min_length=1, max_length=128, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
+    name: str = Field(..., min_length=1, max_length=120)
+    equipment_type: Optional[str] = Field(default=None, max_length=80)
+    location: Optional[str] = Field(default=None, max_length=160)
+
+@app.get(
+    "/equipment/lookup",
+    tags=["Equipment"],
+    dependencies=[Depends(sensor_access)],
+)
+async def lookup_equipment_by_qr(code: str = Query(..., min_length=1, max_length=128)):
+    try:
+        record = database.get_equipment_by_qr(code)
+    except ValueError as error:
+        raise HTTPException(400, str(error))
+    if not record:
+        raise HTTPException(404, "This QR code is not registered to an active equipment record.")
+    return {"found": True, "equipment": record}
+
+
+@app.post(
+    "/equipment/register",
+    tags=["Equipment"],
+    status_code=201,
+)
+async def register_equipment_record(
+    req: EquipmentRegisterRequest,
+    user=Depends(admin_access),
+):
+    try:
+        record = database.register_equipment(
+            equipment_id=req.equipment_id,
+            qr_code=req.qr_code,
+            name=req.name,
+            equipment_type=req.equipment_type,
+            location=req.location,
+            created_by=user.get("username"),
+        )
+    except ValueError as error:
+        raise HTTPException(409, str(error))
+    return {"created": True, "equipment": record}
+
+
+# ============================================================
 # TASK 12.1 — CONTROL / STATUS ENDPOINTS
 # ============================================================
 
@@ -1185,6 +1377,28 @@ async def dispatch_control(
             403,
             str(error),
         )
+
+
+@app.post(
+    "/control/reset-critical",
+    tags=["Control"],
+)
+async def reset_critical_control(user=Depends(actuation_access)):
+    if _controller is None:
+        raise HTTPException(503, "Controller not initialized")
+    from equipment_controller import PermissionDenied
+    try:
+        result = _controller.reset_critical_latch(
+            session={"role": user["role"], "username": user["username"]},
+        )
+    except PermissionDenied as error:
+        raise HTTPException(403, str(error))
+    if not result.get("reset"):
+        status_code = 409
+        raise HTTPException(status_code, result.get("reason", "Critical reset was not completed."))
+    obs_service.set_current_status("NORMAL", "RUN")
+    await _push_status_update()
+    return result
 
 
 @app.get(

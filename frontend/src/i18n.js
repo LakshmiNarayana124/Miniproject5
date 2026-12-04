@@ -1,19 +1,81 @@
 // ==================================================
-// INTELLIWATCH — GLOBAL I18N TRANSLATIONS
+// INTELLIWATCH -- GLOBAL I18N TRANSLATIONS
 // Languages: en, hi, kn, ta, te
 // Usage: import { t, setLang, getLang } from './i18n'
 // All UI components read from this module.
 // ==================================================
 
 export const SUPPORTED_LANGUAGES = [
-  { code: 'en', label: 'EN', name: 'English', flag: '🇬🇧' },
-  { code: 'hi', label: 'HI', name: 'हिन्दी', flag: '🇮🇳' },
-  { code: 'kn', label: 'KN', name: 'ಕನ್ನಡ', flag: '🇮🇳' },
-  { code: 'ta', label: 'TA', name: 'தமிழ்', flag: '🇮🇳' },
-  { code: 'te', label: 'TE', name: 'తెలుగు', flag: '🇮🇳' },
+  { code: 'en', label: 'EN', name: 'English', flag: '\u{1F1EC}\u{1F1E7}' },
+  { code: 'hi', label: 'HI', name: 'हिंदी', flag: '\u{1F1EE}\u{1F1F3}' },
+  { code: 'kn', label: 'KN', name: 'ಕನ್ನಡ', flag: '\u{1F1EE}\u{1F1F3}' },
+  { code: 'ta', label: 'TA', name: 'தமிழ்', flag: '\u{1F1EE}\u{1F1F3}' },
+  { code: 'te', label: 'TE', name: 'తెలుగు', flag: '\u{1F1EE}\u{1F1F3}' },
 ]
 
 const TRANSLATIONS = {
+  // Profile and Settings
+  profile_title: {
+    en: 'Profile', hi: 'प्रोफ़ाइल', kn: 'ಪ್ರೊಫೈಲ್', ta: 'சுயவிவரம்', te: 'ప్రొఫైల్'
+  },
+  profile_account_info: {
+    en: 'Account information', hi: 'खाता जानकारी', kn: 'ಖಾತೆ ಮಾಹಿತಿ', ta: 'கணக்கு தகவல்', te: 'ఖాతా సమాచారం'
+  },
+  profile_name: {
+    en: 'Name', hi: 'नाम', kn: 'ಹೆಸರು', ta: 'பெயர்', te: 'పేరు'
+  },
+  profile_role: {
+    en: 'Role', hi: 'भूमिका', kn: 'ಪಾತ್ರ', ta: 'பங்கு', te: 'పాత్ర'
+  },
+  profile_session: {
+    en: 'Session', hi: 'सत्र', kn: 'ಸೆಷನ್', ta: 'அமர்வு', te: 'సెషన్'
+  },
+  profile_offline_demo: {
+    en: 'Offline Demo', hi: 'ऑफ़लाइन डेमो', kn: 'ಆಫ್‌ಲೈನ್ ಡೆಮೊ', ta: 'ஆஃப்லைன் டெமோ', te: 'ఆఫ్‌లైన్ డెమో'
+  },
+  profile_authenticated: {
+    en: 'Authenticated', hi: 'प्रमाणित', kn: 'ದೃಢೀಕರಿಸಲಾಗಿದೆ', ta: 'அங்கீகரிக்கப்பட்டது', te: 'ధృవీకరించబడింది'
+  },
+  profile_username: {
+    en: 'Username', hi: 'उपयोगकर्ता नाम', kn: 'ಬಳಕೆದಾರ ಹೆಸರು', ta: 'பயனர்பெயர்', te: 'వినియోగదారు పేరు'
+  },
+  profile_open_settings: {
+    en: 'Open Settings', hi: 'सेटिंग्स खोलें', kn: 'ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ತೆರೆಯಿರಿ', ta: 'அமைப்புகளைத் திற', te: 'సెట్టింగులను తెరవండి'
+  },
+  settings_title: {
+    en: 'Settings', hi: 'सेटिंग्स', kn: 'ಸೆಟ್ಟಿಂಗ್‌ಗಳು', ta: 'அமைப்புகள்', te: 'సెట్టింగులు'
+  },
+  settings_preferences: {
+    en: 'Application preferences', hi: 'ऐप प्राथमिकताएँ', kn: 'ಅಪ್ಲಿಕೇಶನ್ ಆದ್ಯತೆಗಳು', ta: 'பயன்பாட்டு விருப்பங்கள்', te: 'అప్లికేషన్ ప్రాధాన్యతలు'
+  },
+  settings_appearance: {
+    en: 'Appearance', hi: 'दिखावट', kn: 'ಗೋಚರತೆ', ta: 'தோற்றம்', te: 'రూపం'
+  },
+  settings_light_mode: {
+    en: 'Light mode', hi: 'लाइट मोड', kn: 'ಲೈಟ್ ಮೋಡ್', ta: 'ஒளி பயன்முறை', te: 'లైట్ మోడ్'
+  },
+  settings_dark_mode: {
+    en: 'Dark mode', hi: 'डार्क मोड', kn: 'ಡಾರ್ಕ್ ಮೋಡ್', ta: 'இருள் பயன்முறை', te: 'డార్క్ మోడ్'
+  },
+  settings_switch_dark: {
+    en: 'Switch to Dark Mode', hi: 'डार्क मोड में बदलें', kn: 'ಡಾರ್ಕ್ ಮೋಡ್‌ಗೆ ಬದಲಿಸಿ', ta: 'இருள் பயன்முறைக்கு மாற்று', te: 'డార్క్ మోడ్‌కు మార్చండి'
+  },
+  settings_switch_light: {
+    en: 'Switch to Light Mode', hi: 'लाइट मोड में बदलें', kn: 'ಲೈಟ್ ಮೋಡ್‌ಗೆ ಬದಲಿಸಿ', ta: 'ஒளி பயன்முறைக்கு மாற்று', te: 'లైట్ మోడ్‌కు మార్చండి'
+  },
+  settings_theme_note: {
+    en: 'Theme changes apply to the existing dashboard.',
+    hi: 'थीम परिवर्तन मौजूदा डैशबोर्ड पर लागू होते हैं।',
+    kn: 'ಥೀಮ್ ಬದಲಾವಣೆಗಳು ಈಗಿರುವ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ಗೆ ಅನ್ವಯಿಸುತ್ತವೆ.',
+    ta: 'தீம் மாற்றங்கள் தற்போதைய டாஷ்போர்டில் பயன்படுத்தப்படும்.',
+    te: 'థీమ్ మార్పులు ఇప్పటికే ఉన్న డాష్‌బోర్డ్‌కు వర్తిస్తాయి.'
+  },
+  nav_profile: {
+    en: 'Profile', hi: 'प्रोफ़ाइल', kn: 'ಪ್ರೊಫೈಲ್', ta: 'சுயவிவரம்', te: 'ప్రొఫైల్'
+  },
+  nav_settings: {
+    en: 'Settings', hi: 'सेटिंग्स', kn: 'ಸೆಟ್ಟಿಂಗ್‌ಗಳು', ta: 'அமைப்புகள்', te: 'సెట్టింగులు'
+  },
 
   // ─── Navigation ────────────────────────────────────────────────────────────
   nav_home:        { en: 'Home', hi: 'होम', kn: 'ಮನೆ', ta: 'முகப்பு', te: 'హోమ్' },
@@ -254,18 +316,18 @@ const TRANSLATIONS = {
     te: 'అన్ని సెన్సర్‌లు సురక్షిత పరిధిలో పని చేస్తున్నాయి.'
   },
   sys_msg_warning: {
-    en: 'Elevated readings detected. Equipment speed is being reduced gradually to prevent damage.',
-    hi: 'उच्च रीडिंग पहचानी गई। नुकसान से बचाने के लिए उपकरण की गति धीरे-धीरे कम की जा रही है।',
-    kn: 'ಹೆಚ್ಚಿನ ಮಿತಿ ಪತ್ತೆ. ಹಾನಿ ತಡೆಯಲು ಉಪಕರಣ ವೇಗ ಕ್ರಮೇಣ ಕಡಿಮೆ ಮಾಡಲಾಗುತ್ತಿದೆ.',
-    ta: 'அதிக அளவீடு கண்டறியப்பட்டது. சேதத்தை தடுக்க வேகம் படிப்படியாக குறைக்கப்படுகிறது.',
-    te: 'ఎక్కువ రీడింగ్ గుర్తించబడింది. నష్టాన్ని నివారించడానికి పరికర వేగం క్రమంగా తగ్గించబడుతోంది.'
+    en: 'Elevated readings detected. The controller requests the auxiliary DERATE relay output while MAIN remains on. This relay-only setup does not itself reduce motor speed or load.',
+    hi: 'उच्च रीडिंग मिली। MAIN रिले चालू रखते हुए नियंत्रक सहायक DERATE रिले आउटपुट का अनुरोध करता है। केवल रिले वाला यह सेटअप मोटर की गति या लोड को स्वयं कम नहीं करता।',
+    kn: 'ಹೆಚ್ಚಿನ ರೀಡಿಂಗ್ ಪತ್ತೆಯಾಗಿದೆ. MAIN ರಿಲೇ ಆನ್ ಇರುವಾಗ ನಿಯಂತ್ರಕ ಸಹಾಯಕ DERATE ರಿಲೇ ಔಟ್‌ಪುಟ್ ಅನ್ನು ವಿನಂತಿಸುತ್ತದೆ. ಈ ರಿಲೇ-ಮಾತ್ರ ವ್ಯವಸ್ಥೆ ಮೋಟಾರ್ ವೇಗ ಅಥವಾ ಲೋಡ್ ಅನ್ನು ಸ್ವತಃ ಕಡಿಮೆ ಮಾಡುವುದಿಲ್ಲ.',
+    ta: 'அதிக அளவீடு கண்டறியப்பட்டது. MAIN ரிலே இயக்கத்தில் இருக்கும்போது கட்டுப்படுத்தி துணை DERATE ரிலே வெளியீட்டை கோருகிறது. இந்த ரிலே-மட்டும் அமைப்பு மோட்டார் வேகம் அல்லது சுமையைத் தானாகக் குறைக்காது.',
+    te: 'అధిక రీడింగ్ గుర్తించబడింది. MAIN రిలే ఆన్‌లో ఉండగా కంట్రోలర్ సహాయక DERATE రిలే అవుట్‌పుట్‌ను అభ్యర్థిస్తుంది. ఈ రిలే-మాత్రమే అమరిక మోటార్ వేగం లేదా లోడ్‌ను స్వయంగా తగ్గించదు.'
   },
   sys_msg_critical: {
-    en: 'Critical threshold breached. Equipment stop command issued to protect hardware from damage.',
-    hi: 'गंभीर सीमा पार हो गई। हार्डवेयर को नुकसान से बचाने के लिए उपकरण रोकने का आदेश जारी।',
-    kn: 'ಗಂಭೀರ ಮಿತಿ ಮೀರಿದೆ. Hardware ಹಾನಿ ತಡೆಯಲು ಉಪಕರಣ ನಿಲ್ಲಿಸುವ ಆದೇಶ ನೀಡಲಾಗಿದೆ.',
-    ta: 'நெருக்கடி வரம்பு மீறப்பட்டது. வன்பொருள் சேதத்தை தடுக்க நிறுத்த உத்தரவு பிறப்பிக்கப்பட்டது.',
-    te: 'క్రిటికల్ పరిమితి దాటింది. హార్డ్‌వేర్ నష్టాన్ని నివారించడానికి పరికరం ఆపు ఆదేశం జారీ అయింది.'
+    en: 'Critical threshold breached. SHUTDOWN is requested immediately; confirm command acknowledgement and the physical stop on the actual rig.',
+    hi: 'गंभीर सीमा पार हुई। SHUTDOWN तुरंत अनुरोधित है; वास्तविक सेटअप पर कमांड की पुष्टि और भौतिक रुकावट जांचें।',
+    kn: 'ಗಂಭೀರ ಮಿತಿ ಮೀರಿದೆ. SHUTDOWN ಅನ್ನು ತಕ್ಷಣ ವಿನಂತಿಸಲಾಗಿದೆ; ನೈಜ ಸೆಟಪ್‌ನಲ್ಲಿ ಕಮಾಂಡ್ ದೃಢೀಕರಣ ಮತ್ತು ಭೌತಿಕ ನಿಲುಗಡೆಯನ್ನು ಪರಿಶೀಲಿಸಿ.',
+    ta: 'முக்கிய வரம்பு மீறப்பட்டது. SHUTDOWN உடனடியாக கோரப்படுகிறது; உண்மையான அமைப்பில் கட்டளை உறுதிப்படுத்தலையும் இயந்திரம் நின்றதையும் சரிபார்க்கவும்.',
+    te: 'క్రిటికల్ పరిమితి దాటింది. SHUTDOWN వెంటనే అభ్యర్థించబడింది; వాస్తవ సెటప్‌లో కమాండ్ అంగీకారం మరియు భౌతిక ఆగుదలను నిర్ధారించండి.'
   },
   sys_msg_awaiting: {
     en: 'IntelliWatch is ready. Connect the IoT hardware to start real-time monitoring.',
@@ -307,7 +369,7 @@ const TRANSLATIONS = {
 
   // ─── Action banners ────────────────────────────────────────────────────────
   action_critical_title: {
-    en: '🛑 Equipment Stop Activated',
+    en: 'ðŸ›‘ Equipment Stop Activated',
     hi: '🛑 उपकरण रोक सक्रिय',
     kn: '🛑 ಉಪಕರಣ ನಿಲ್ಲಿಸುವಿಕೆ ಸಕ್ರಿಯ',
     ta: '🛑 உபகரண நிறுத்தம் இயக்கப்பட்டது',
@@ -349,7 +411,7 @@ const TRANSLATIONS = {
     te: 'అన్ని రీడింగ్‌లు సురక్షిత పరిధిలో ఉన్నాయి. IntelliWatch స్థిర నేపథ్య విశ్లేషణ నిర్వహిస్తోంది. ఎలాంటి చర్య అవసరం లేదు.'
   },
   action_uncertain_title: {
-    en: '🔍 Verifying Sensor Data',
+    en: 'ðŸ” Verifying Sensor Data',
     hi: '🔍 सेंसर डेटा सत्यापित हो रहा है',
     kn: '🔍 Sensor ಡೇಟಾ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ',
     ta: '🔍 சென்சார் தரவு சரிபார்க்கப்படுகிறது',
@@ -389,11 +451,11 @@ const TRANSLATIONS = {
     te: 'లైవ్ రీడింగ్'
   },
   awaiting_iot: {
-    en: '🔌 Awaiting IoT Signal',
-    hi: '🔌 IoT सिग्नल का इंतजार',
-    kn: '🔌 IoT ಸಿಗ್ನಲ್ ನಿರೀಕ್ಷೆ',
-    ta: '🔌 IoT சமிக்ஞை எதிர்பார்க்கிறது',
-    te: '🔌 IoT సిగ్నల్ కోసం వేచి ఉంది'
+    en: ' Awaiting IoT Signal',
+    hi: ' IoT सिग्नल का इंतजार',
+    kn: ' IoT ಸಿಗ್ನಲ್ ನಿರೀಕ್ಷೆ',
+    ta: ' IoT சமிக்ஞை எதிர்பார்க்கிறது',
+    te: ' IoT సిగ్నల్ కోసం వేచి ఉంది'
   },
   awaiting_iot_body: {
     en: 'IntelliWatch is ready. Monitoring and analysis will begin automatically when a valid sensor signal is received.',
@@ -424,11 +486,11 @@ const TRANSLATIONS = {
     te: 'క్రిటికల్ పరిమితి'
   },
   chart_awaiting: {
-    en: '🔌 Awaiting IoT Signal — Chart will appear when live data arrives.',
-    hi: '🔌 IoT सिग्नल का इंतजार — लाइव डेटा आने पर चार्ट दिखेगा।',
-    kn: '🔌 IoT ಸಿಗ್ನಲ್ ನಿರೀಕ್ಷೆ — ನೇರ ಡೇಟಾ ಬಂದಾಗ ಚಾರ್ಟ್ ಕಾಣಿಸಿಕೊಳ್ಳುತ್ತದೆ.',
-    ta: '🔌 IoT சமிக்ஞை எதிர்பார்க்கிறது — நேரடி தரவு வந்தால் விளக்கப்படம் தோன்றும்.',
-    te: '🔌 IoT సిగ్నల్ కోసం వేచి ఉంది — లైవ్ డేటా వచ్చినప్పుడు చార్ట్ కనిపిస్తుంది.'
+    en: ' Awaiting IoT Signal — Chart will appear when live data arrives.',
+    hi: ' IoT सिग्नल का इंतजार — लाइव डेटा आने पर चार्ट दिखेगा।',
+    kn: ' IoT ಸಿಗ್ನಲ್ ನಿರೀಕ್ಷೆ — ನೇರ ಡೇಟಾ ಬಂದಾಗ ಚಾರ್ಟ್ ಕಾಣಿಸಿಕೊಳ್ಳುತ್ತದೆ.',
+    ta: ' IoT சமிக்ஞை எதிர்பார்க்கிறது — நேரடி தரவு வந்தால் விளக்கப்படம் தோன்றும்.',
+    te: ' IoT సిగ్నల్ కోసం వేచి ఉంది — లైవ్ డేటా వచ్చినప్పుడు చార్ట్ కనిపిస్తుంది.'
   },
   stat_min: {
     en: 'Min', hi: 'न्यूनतम', kn: 'ಕನಿಷ್ಠ', ta: 'குறைந்தபட்சம்', te: 'కనిష్ఠం'
@@ -476,11 +538,11 @@ const TRANSLATIONS = {
     en: 'Pending', hi: 'लंबित', kn: 'ಬಾಕಿ', ta: 'நிலுவையில்', te: 'పెండింగ్'
   },
   iot_awaiting_sig: {
-    en: '⏳ Awaiting IoT Signal',
-    hi: '⏳ IoT सिग्नल का इंतजार',
-    kn: '⏳ IoT ಸಿಗ್ನಲ್ ನಿರೀಕ್ಷೆ',
-    ta: '⏳ IoT சமிக்ஞை எதிர்பார்க்கிறது',
-    te: '⏳ IoT సిగ్నల్ కోసం వేచి ఉంది'
+    en: 'Awaiting IoT Signal',
+    hi: 'IoT सिग्नल का इंतजार',
+    kn: 'IoT ಸಿಗ್ನಲ್ ನಿರೀಕ್ಷೆ',
+    ta: 'IoT சமிக்ஞை எதிர்பார்க்கிறது',
+    te: 'IoT సిగ్నల్ కోసం వేచి ఉంది'
   },
   iot_note: {
     en: 'Live sensor data has not been received yet. Simulated readings are disabled.',
@@ -501,11 +563,11 @@ const TRANSLATIONS = {
     en: 'Cleared at', hi: 'साफ किया', kn: 'ಅಳಿಸಲಾಗಿದೆ', ta: 'அழிக்கப்பட்டது', te: 'క్లియర్ చేయబడింది'
   },
   alert_empty: {
-    en: '🔌 Awaiting IoT Signal',
-    hi: '🔌 IoT सिग्नल का इंतजार',
-    kn: '🔌 IoT ಸಿಗ್ನಲ್ ನಿರೀಕ್ಷೆ',
-    ta: '🔌 IoT சமிக்ஞை',
-    te: '🔌 IoT సిగ్నల్ కోసం వేచి ఉంది'
+    en: ' Awaiting IoT Signal',
+    hi: ' IoT सिग्नल का इंतजार',
+    kn: ' IoT ಸಿಗ್ನಲ್ ನಿರೀಕ್ಷೆ',
+    ta: ' IoT சமிக்ஞை',
+    te: ' IoT సిగ్నల్ కోసం వేచి ఉంది'
   },
   alert_empty_body: {
     en: 'Alert monitoring will begin when real sensor data is received.',
@@ -620,32 +682,32 @@ const TRANSLATIONS = {
     en: 'Stable', hi: 'स्थिर', kn: 'ಸ್ಥಿರ', ta: 'நிலையானது', te: 'స్థిరంగా ఉంది'
   },
   leader_std_score: {
-    en: '📐 Health Score: ISO 55000 composite',
-    hi: '📐 स्वास्थ्य स्कोर: ISO 55000 composite',
-    kn: '📐 ಆರೋಗ್ಯ ಸ್ಕೋರ್: ISO 55000',
-    ta: '📐 ஆரோக்கிய மதிப்பெண்: ISO 55000',
-    te: '📐 ఆరోగ్య స్కోర్: ISO 55000'
+    en: 'Health Score: ISO 55000 composite',
+    hi: 'स्वास्थ्य स्कोर: ISO 55000 composite',
+    kn: 'ಆರೋಗ್ಯ ಸ್ಕೋರ್: ISO 55000',
+    ta: 'ஆரோக்கிய மதிப்பெண்: ISO 55000',
+    te: 'ఆరోగ్య స్కోర్: ISO 55000'
   },
   leader_std_uptime: {
-    en: '⏱️ Uptime: ISO 22400-2 OEE Availability',
-    hi: '⏱️ अपटाइम: ISO 22400-2 OEE उपलब्धता',
-    kn: '⏱️ Uptime: ISO 22400-2 OEE',
-    ta: '⏱️ இயக்க நேரம்: ISO 22400-2 OEE',
-    te: '⏱️ అప్‌టైమ్: ISO 22400-2 OEE'
+    en: 'Uptime: ISO 22400-2 OEE Availability',
+    hi: 'अपटाइम: ISO 22400-2 OEE उपलब्धता',
+    kn: 'Uptime: ISO 22400-2 OEE',
+    ta: 'இயக்க நேரம்: ISO 22400-2 OEE',
+    te: 'అప్‌టైమ్: ISO 22400-2 OEE'
   },
   leader_std_mtbf: {
-    en: '🔧 MTBF: ISO 14224',
-    hi: '🔧 MTBF: ISO 14224',
-    kn: '🔧 MTBF: ISO 14224',
-    ta: '🔧 MTBF: ISO 14224',
-    te: '🔧 MTBF: ISO 14224'
+    en: 'MTBF: ISO 14224',
+    hi: 'MTBF: ISO 14224',
+    kn: 'MTBF: ISO 14224',
+    ta: 'MTBF: ISO 14224',
+    te: 'MTBF: ISO 14224'
   },
   leader_std_resp: {
-    en: '⚡ Response: IIoT anomaly-to-action latency',
-    hi: '⚡ प्रतिक्रिया: IIoT anomaly-to-action विलंब',
-    kn: '⚡ ಪ್ರತಿಕ್ರಿಯೆ: IIoT anomaly-to-action latency',
-    ta: '⚡ பதில் நேரம்: IIoT anomaly-to-action தாமதம்',
-    te: '⚡ ప్రతిస్పందన: IIoT అనామలీ-నుండి-చర్య వ్యవధి'
+    en: 'Response: IIoT anomaly-to-action latency',
+    hi: 'प्रतिक्रिया: IIoT anomaly-to-action विलंब',
+    kn: 'ಪ್ರತಿಕ್ರಿಯೆ: IIoT anomaly-to-action latency',
+    ta: 'பதில் நேரம்: IIoT anomaly-to-action தாமதம்',
+    te: 'ప్రతిస్పందన: IIoT అనామలీ-నుండి-చర్య వ్యవధి'
   },
 
   // ─── Explorer history ──────────────────────────────────────────────────────
@@ -678,11 +740,11 @@ const TRANSLATIONS = {
 
   // ─── ML Status Panel ───────────────────────────────────────────────────────
   ml_title: {
-    en: '🧠 Adaptive ML Engine',
-    hi: '🧠 अनुकूली ML Engine',
-    kn: '🧠 ಅಳವಡಿಕೆ ML Engine',
-    ta: '🧠 தகவமைக்கும் ML Engine',
-    te: '🧠 అడాప్టివ్ ML ఇంజిన్'
+    en: 'Adaptive ML Engine',
+    hi: 'अनुकूली ML Engine',
+    kn: 'ಅಳವಡಿಕೆ ML Engine',
+    ta: 'தகவமைக்கும் ML Engine',
+    te: 'అడాప్టివ్ ML ఇంజిన్'
   },
   ml_subtitle: {
     en: 'Learning from observed readings.',
@@ -831,7 +893,7 @@ const TRANSLATIONS = {
     en: 'Register', hi: 'पंजीकरण', kn: 'ನೋಂದಣಿ', ta: 'பதிவு செய்', te: 'నమోదు చేయండి'
   },
   register_as_admin: {
-    en: '🛡️ Register as Admin',
+    en: 'ðŸ›¡ï¸ Register as Admin',
     hi: '🛡️ Admin के रूप में पंजीकरण',
     kn: '🛡️ Admin ಆಗಿ ನೋಂದಣಿ',
     ta: '🛡️ Admin ஆக பதிவு செய்',
@@ -1023,14 +1085,14 @@ const TRANSLATIONS = {
     te: 'రీసెట్ టోకెన్ నమోదు చేయండి.'
   },
   modal_admin_reg_title: {
-    en: '🛡️ Admin Account Registration',
+    en: 'ðŸ›¡ï¸ Admin Account Registration',
     hi: '🛡️ Admin खाता पंजीकरण',
     kn: '🛡️ Admin ಖಾತೆ ನೋಂದಣಿ',
     ta: '🛡️ Admin கணக்கு பதிவு',
     te: '🛡️ Admin ఖాతా నమోదు'
   },
   modal_admin_reg_notice: {
-    en: '🔑 Requires a one-time invite token generated by an existing administrator.',
+    en: 'ðŸ”‘ Requires a one-time invite token generated by an existing administrator.',
     hi: '🔑 मौजूदा प्रशासक द्वारा जनरेट किए गए एकल-उपयोग आमंत्रण टोकन की आवश्यकता है।',
     kn: '🔑 ಅಸ್ತಿತ್ವದಲ್ಲಿರುವ ನಿರ್ವಾಹಕರಿಂದ ಒಂದು-ಬಾರಿ ಆಮಂತ್ರಣ ಟೋಕನ್ ಅಗತ್ಯ.',
     ta: '🔑 ஒரு முறை மட்டும் பயன்படுத்தக்கூடிய அழைப்பு டோக்கன் தேவை.',
@@ -1061,21 +1123,21 @@ const TRANSLATIONS = {
     en: 'Done', hi: 'हो गया', kn: 'ಮುಗಿಯಿತು', ta: 'முடிந்தது', te: 'పూర్తయింది'
   },
   btn_create_admin: {
-    en: '🛡️ Create Admin Account',
+    en: 'ðŸ›¡ï¸ Create Admin Account',
     hi: '🛡️ Admin खाता बनाएं',
     kn: '🛡️ Admin ಖಾತೆ ರಚಿಸಿ',
     ta: '🛡️ Admin கணக்கு உருவாக்கு',
     te: '🛡️ Admin ఖాతా సృష్టించు'
   },
   btn_create_account: {
-    en: '📝 Create Account',
+    en: 'ðŸ“ Create Account',
     hi: '📝 खाता बनाएं',
     kn: '📝 ಖಾತೆ ರಚಿಸಿ',
     ta: '📝 கணக்கு உருவாக்கு',
     te: '📝 ఖాతా సృష్టించు'
   },
   modal_reset_title: {
-    en: '🔐 Reset Password',
+    en: 'ðŸ” Reset Password',
     hi: '🔐 पासवर्ड रीसेट',
     kn: '🔐 ಪಾಸ್‌ವರ್ಡ್ ರೀಸೆಟ್',
     ta: '🔐 கடவுச்சொல் மீட்டமை',
@@ -1117,7 +1179,7 @@ const TRANSLATIONS = {
     te: 'రీసెట్ టోకెన్ పొందండి'
   },
   btn_set_password: {
-    en: '🔒 Set New Password',
+    en: 'ðŸ”’ Set New Password',
     hi: '🔒 नया पासवर्ड सेट करें',
     kn: '🔒 ಹೊಸ ಪಾಸ್‌ವರ್ಡ್ ಹೊಂದಿಸಿ',
     ta: '🔒 புதிய கடவுச்சொல் அமை',
@@ -1167,6 +1229,15 @@ const TRANSLATIONS = {
   // ─── ControlSignalBanner ───────────────────────────────────────────────────
   banner_system_label: {
     en: 'System:', hi: 'सिस्टम:', kn: 'ಸಿಸ್ಟಮ್:', ta: 'அமைப்பு:', te: 'సిస్టమ్:'
+  },
+  banner_reset: {
+    en: 'Reset after NORMAL', hi: 'सामान्य होने पर रीसेट करें', kn: 'ಸಾಮಾನ್ಯವಾದ ನಂತರ ಮರುಹೊಂದಿಸಿ', ta: 'இயல்பு நிலைக்கு வந்த பின் மீட்டமை', te: 'సాధారణ స్థితి తర్వాత రీసెట్ చేయండి'
+  },
+  banner_resetting: {
+    en: 'Resetting…', hi: 'रीसेट हो रहा है…', kn: 'ಮರುಹೊಂದಿಸಲಾಗುತ್ತಿದೆ…', ta: 'மீட்டமைக்கிறது…', te: 'రీసెట్ అవుతోంది…'
+  },
+  banner_reset_failed: {
+    en: 'Critical reset failed. Confirm NORMAL status and IoT connection.', hi: 'क्रिटिकल रीसेट विफल हुआ। सामान्य स्थिति और IoT कनेक्शन की पुष्टि करें।', kn: 'ಕ್ರಿಟಿಕಲ್ ಮರುಹೊಂದಿಕೆ ವಿಫಲವಾಗಿದೆ. NORMAL ಸ್ಥಿತಿ ಮತ್ತು IoT ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ.', ta: 'கிரிட்டிக்கல் மீட்டமைப்பு தோல்வியடைந்தது. NORMAL நிலை மற்றும் IoT இணைப்பைச் சரிபார்க்கவும்.', te: 'క్రిటికల్ రీసెట్ విఫలమైంది. NORMAL స్థితి మరియు IoT కనెక్షన్‌ను నిర్ధారించండి.'
   },
 
   // ─── ExplorerHistory ───────────────────────────────────────────────────────
@@ -1453,7 +1524,7 @@ const TRANSLATIONS = {
     te: 'సైన్ ఇన్ చేయండి'
   },
   op_reg_title: {
-    en: '📊 Operator Account',
+    en: 'ðŸ“Š Operator Account',
     hi: '📊 ऑपरेटर खाता',
     kn: '📊 ಆಪರೇಟರ್ ಖಾತೆ',
     ta: '📊 இயக்குனர் கணக்கு',
@@ -1467,7 +1538,7 @@ const TRANSLATIONS = {
     te: 'డాష్‌బోర్డ్‌లు పర్యవేక్షించండి, సెన్సర్ డేటా సమీక్షించండి, అనామలీ ధృవీకరణకు లేబుల్‌లు సమర్పించండి.'
   },
   eng_reg_title: {
-    en: '🔧 Engineer Account',
+    en: 'ðŸ”§ Engineer Account',
     hi: '🔧 इंजीनियर खाता',
     kn: '🔧 ಇಂಜಿನಿಯರ್ ಖಾತೆ',
     ta: '🔧 பொறியாளர் கணக்கு',
@@ -1495,14 +1566,14 @@ const TRANSLATIONS = {
     te: '→ ఇంజినీర్ ఖాతా సృష్టించు'
   },
   modal_op_title: {
-    en: '📊 Create Operator Account',
+    en: 'ðŸ“Š Create Operator Account',
     hi: '📊 ऑपरेटर खाता बनाएं',
     kn: '📊 ಆಪರೇಟರ್ ಖಾತೆ ರಚಿಸಿ',
     ta: '📊 இயக்குனர் கணக்கு உருவாக்கு',
     te: '📊 ఆపరేటర్ ఖాతా సృష్టించు'
   },
   modal_eng_title: {
-    en: '🔧 Create Engineer Account',
+    en: 'ðŸ”§ Create Engineer Account',
     hi: '🔧 इंजीनियर खाता बनाएं',
     kn: '🔧 ಇಂಜಿನಿಯರ್ ಖಾತೆ ರಚಿಸಿ',
     ta: '🔧 பொறியாளர் கணக்கு உருவாக்கு',

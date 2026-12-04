@@ -4,6 +4,7 @@ import { t } from '../i18n'
 import useLang from '../useLang'
 import { mlEngine } from '../mlEngine'
 import ServiceReport from './ServiceReport'
+import UiIcon from './UiIcon'
 const DEMO_TOKEN = 'demo-offline'
 
 const API = (
@@ -221,7 +222,7 @@ export default function AlertLog({
 
       <div className="alert-header">
         <h2 className="section-title">
-          🔔 {t('alert_log', lang)}
+          <UiIcon icon="notification" size={22} /> {t('alert_log', lang)}
 
           {visibleAlerts.length > 0 && (
             <span className="alert-count">
@@ -265,7 +266,7 @@ export default function AlertLog({
                 marginBottom: 8,
               }}
             >
-              {t('alert_empty', lang)}
+              <UiIcon icon="plug" size={20} /> {t('alert_empty', lang)}
             </span>
 
             <span

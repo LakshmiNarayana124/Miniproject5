@@ -839,3 +839,17 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Remove legacy About hero emoji; use shared brand logo */
+.about-page .about-hero h1::before {
+  content: none !important;
+  display: none !important;
+}
+
+.about-page .about-hero h1 {
+  gap: 0;
+}
+
+.about-page .about-hero p {
+  margin-left: 0;
+}

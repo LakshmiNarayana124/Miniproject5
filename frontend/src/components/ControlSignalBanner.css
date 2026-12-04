@@ -23,3 +23,16 @@
 .control-banner__status strong { color: #f1f5f9; }
 .control-banner__intent { font-weight: 700; }
 .control-banner__alert  { color: #fca5a5; font-weight: 600; margin-left: auto; }
+
+.control-banner__reset {
+  border: 1px solid #86efac;
+  border-radius: 7px;
+  padding: 6px 10px;
+  background: #14532d;
+  color: #f0fdf4;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.control-banner__reset:disabled { opacity: .6; cursor: wait; }
+.control-banner__reset-error { color: #fecaca; font-size: .78rem; }

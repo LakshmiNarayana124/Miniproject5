@@ -818,7 +818,7 @@ export default function Chatbot({
       if (/\b(critical|shutdown|stop|emergency|severe)\b/.test(t))
         return (KB[lang].alert_critical) || 'A CRITICAL alert triggers an automatic SHUTDOWN signal — the relay de-energises the equipment and the LCD shows SYSTEM : STOP / STATUS : CRITICAL. Only an Engineer or Admin can restart it manually.'
       if (/\b(warn|derate|de.rate|slow|reduce|yellow)\b/.test(t))
-        return (KB[lang].alert_warning) || 'A WARNING alert triggers a DE_RATE signal — equipment slows down or reduces load. The LCD shows SYSTEM : DERATE / STATUS : WARNING. It auto-escalates to SHUTDOWN if the condition worsens.'
+        return (KB[lang].alert_warning) || 'A WARNING alert triggers the DE_RATE relay response: the controller requests the auxiliary DERATE relay output while MAIN remains on. With the current relay-only hardware, this does not itself reduce motor speed or load. A worsening condition escalates to SHUTDOWN.'
       if (/\b(clear|dismiss|delete|remove|tick|confirm|✓|✕)\b/.test(t))
         return (KB[lang].alert_clear) || 'Click ✓ to confirm an anomaly (this teaches the ML model) or ✕ to dismiss as a false positive. Use the Clear button to clear all resolved alerts from the log.'
     }

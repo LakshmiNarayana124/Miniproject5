@@ -25,6 +25,51 @@ function isBrowserOnline() {
   return typeof navigator === 'undefined' || navigator.onLine
 }
 
+
+const LOGIN_ICON_MAP = {
+  user: "user.png",
+  name: "user.png",
+  lock: "reset-password.png",
+  key: "password.png",
+  ticket: "report.png",
+  warning: "warning.png",
+  operator: "bar-graph.png",
+  engineer: "wrench.png",
+  admin: "security-shield.png",
+  phone: "users.png",
+  otp: "notification.png",
+  dashboard: "brain.png",
+  analytics: "search.png",
+  label: "report.png",
+  reports: "history.png",
+  control: "settings.png",
+  maintenance: "plug.png",
+  calibration: "lab.png",
+  monitoring: "iot.png",
+  roleTab: "optimization.png",
+  phone: "phone.png",
+};
+
+function LoginPngIcon({ name, size = 18, className = "" }) {
+  const file = LOGIN_ICON_MAP[name];
+  if (!file) return null;
+
+  return (
+    <img
+      src={`/icons/ui/${file}`}
+      alt=""
+      aria-hidden="true"
+      className={className}
+      style={{
+        width: size,
+        height: size,
+        objectFit: "contain",
+        display: "inline-block",
+        verticalAlign: "middle",
+      }}
+    />
+  );
+}
 function getLoginErrorMessage(data, fallback) {
   if (typeof data?.detail === 'string' && data.detail.trim()) {
     return data.detail
@@ -269,6 +314,134 @@ function PasswordStrength({ password }) {
 // 5. ADMIN REGISTER MODAL
 // ─────────────────────────────────────────────────────────────────────────────
 
+function AdminApplicationModal({ onClose }) {
+  const [username, setUsername] = useState('')
+  const [fullName, setFullName] = useState('')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [success, setSuccess] = useState(false)
+
+  async function handleSubmit(e) {
+    e.preventDefault()
+    setError('')
+
+    if (!username.trim() || !fullName.trim()) {
+      setError('Please enter your username and full name.')
+      return
+    }
+
+    if (!FIREBASE_ENABLED) {
+      setError('Firebase authentication is not configured.')
+      return
+    }
+
+    setLoading(true)
+    try {
+      const fb = await getFirebaseAuth()
+      if (!fb) {
+        setError('Firebase could not initialise.')
+        return
+      }
+
+      const { auth, GoogleAuthProvider, signInWithPopup } = fb
+      await auth.authStateReady()
+
+      const provider = new GoogleAuthProvider()
+      provider.setCustomParameters({ prompt: 'select_account' })
+      const result = await signInWithPopup(auth, provider)
+      const idToken = await result.user.getIdToken()
+
+      const response = await fetch(`${API}/auth/admin-application`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id_token: idToken,
+          username: username.trim(),
+          full_name: fullName.trim(),
+        }),
+      })
+
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        setError(getLoginErrorMessage(data, 'Admin application submission failed.'))
+        return
+      }
+
+      setSuccess(true)
+    } catch (err) {
+      console.error('[IntelliWatch] Admin application failed:', err)
+      setError(
+        err?.code === 'auth/popup-closed-by-user'
+          ? 'Google sign-in was cancelled.'
+          : 'Unable to submit your application. Please try again.'
+      )
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-box" onClick={e => e.stopPropagation()}>
+        <div className="modal-header">
+          <span className="modal-title">Apply for Admin Approval</span>
+          <button className="modal-close" onClick={onClose} aria-label="Close" type="button">
+            &times;
+          </button>
+        </div>
+
+        {success ? (
+          <div className="modal-success">
+            <span className="modal-success-icon">✓</span>
+            <p>Your administrator application has been submitted.</p>
+            <p className="modal-success-sub">
+              Your application is awaiting approval from an existing administrator.
+            </p>
+            <button type="button" className="login-btn" onClick={onClose}>
+              Close
+            </button>
+          </div>
+        ) : (
+          <form className="login-form" onSubmit={handleSubmit}>
+            <div className="modal-notice">
+              Admin access requires approval. Verify your identity using Google.
+            </div>
+
+            <div className="login-field">
+              <label className="login-label">Username</label>
+              <input
+                className="login-input"
+                value={username}
+                onChange={e => setUsername(e.target.value)}
+                placeholder="Choose a username"
+                autoComplete="username"
+                required
+              />
+            </div>
+
+            <div className="login-field">
+              <label className="login-label">Full Name</label>
+              <input
+                className="login-input"
+                value={fullName}
+                onChange={e => setFullName(e.target.value)}
+                placeholder="Enter your full name"
+                autoComplete="name"
+                required
+              />
+            </div>
+
+            {error && <div className="modal-notice modal-notice--error">{error}</div>}
+
+            <button type="submit" className="login-btn" disabled={loading}>
+              {loading ? 'Submitting...' : 'Continue with Google & Apply'}
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  )
+}
 function AdminRegisterModal({ onClose, onDone }) {
   const [form, setForm] = useState({
     username: '',
@@ -343,6 +516,9 @@ function AdminRegisterModal({ onClose, onDone }) {
     }
   }
 
+
+
+
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal-box" onClick={e => e.stopPropagation()}>
@@ -388,7 +564,7 @@ function AdminRegisterModal({ onClose, onDone }) {
                 </label>
 
                 <div className="login-input-wrap">
-                  <span className="login-input-icon">👤</span>
+                  <span className="login-input-icon"><LoginPngIcon name="user" size={18} /></span>
 
                   <input
                     id="ar-user"
@@ -412,7 +588,7 @@ function AdminRegisterModal({ onClose, onDone }) {
                 </label>
 
                 <div className="login-input-wrap">
-                  <span className="login-input-icon">🎭</span>
+                  <span className="login-input-icon"><LoginPngIcon name="name" size={18} /></span>
 
                   <input
                     id="ar-name"
@@ -439,7 +615,7 @@ function AdminRegisterModal({ onClose, onDone }) {
               </label>
 
               <div className="login-input-wrap">
-                <span className="login-input-icon">🔒</span>
+                <span className="login-input-icon"><LoginPngIcon name="lock" size={18} /></span>
 
                 <input
                   id="ar-pw"
@@ -473,7 +649,7 @@ function AdminRegisterModal({ onClose, onDone }) {
               </label>
 
               <div className="login-input-wrap">
-                <span className="login-input-icon">🔒</span>
+                <span className="login-input-icon"><LoginPngIcon name="lock" size={18} /></span>
 
                 <input
                   id="ar-pw2"
@@ -502,7 +678,7 @@ function AdminRegisterModal({ onClose, onDone }) {
               </label>
 
               <div className="login-input-wrap">
-                <span className="login-input-icon">🔑</span>
+                <span className="login-input-icon"><LoginPngIcon name="key" size={18} /></span>
 
                 <input
                   id="ar-tok"
@@ -520,7 +696,7 @@ function AdminRegisterModal({ onClose, onDone }) {
               </div>
             </div>
 
-            {error && <div className="login-error">⚠️ {error}</div>}
+            {error && <div className="login-error"><LoginPngIcon name="warning" size={17} /> {error}</div>}
 
             <button
               className="login-btn login-btn--admin-purple"
@@ -556,7 +732,6 @@ function ForgotModal({ onClose }) {
   const [info, setInfo] = useState('')
   const [loading, setLoading] = useState(false)
   const [done, setDone] = useState(false)
-
   async function handleRequest(e) {
     e.preventDefault()
     setError('')
@@ -700,7 +875,7 @@ function ForgotModal({ onClose }) {
               </label>
 
               <div className="login-input-wrap">
-                <span className="login-input-icon">👤</span>
+                <span className="login-input-icon"><LoginPngIcon name="user" size={18} /></span>
 
                 <input
                   id="fp-u"
@@ -715,7 +890,7 @@ function ForgotModal({ onClose }) {
               </div>
             </div>
 
-            {error && <div className="login-error">⚠️ {error}</div>}
+            {error && <div className="login-error"><LoginPngIcon name="warning" size={17} /> {error}</div>}
             {info && <div className="login-info">{info}</div>}
 
             <button className="login-btn" type="submit" disabled={loading}>
@@ -740,7 +915,7 @@ function ForgotModal({ onClose }) {
               </label>
 
               <div className="login-input-wrap">
-                <span className="login-input-icon">🎫</span>
+                <span className="login-input-icon"><LoginPngIcon name="ticket" size={18} /></span>
 
                 <input
                   id="fp-tok"
@@ -761,7 +936,7 @@ function ForgotModal({ onClose }) {
               </label>
 
               <div className="login-input-wrap">
-                <span className="login-input-icon">🔒</span>
+                <span className="login-input-icon"><LoginPngIcon name="lock" size={18} /></span>
 
                 <input
                   id="fp-pw"
@@ -793,7 +968,7 @@ function ForgotModal({ onClose }) {
               </label>
 
               <div className="login-input-wrap">
-                <span className="login-input-icon">🔒</span>
+                <span className="login-input-icon"><LoginPngIcon name="lock" size={18} /></span>
 
                 <input
                   id="fp-pw2"
@@ -814,7 +989,7 @@ function ForgotModal({ onClose }) {
               )}
             </div>
 
-            {error && <div className="login-error">⚠️ {error}</div>}
+            {error && <div className="login-error"><LoginPngIcon name="warning" size={17} /> {error}</div>}
 
             <button
               className="login-btn"
@@ -869,6 +1044,134 @@ function RoleRegisterModal({ role, onClose }) {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [done, setDone] = useState(false)
+  const [firebaseMethod, setFirebaseMethod] = useState('google')
+  const [regPhone, setRegPhone] = useState('')
+  const [regOtp, setRegOtp] = useState('')
+  const [regConfirm, setRegConfirm] = useState(null)
+  const [regOtpSent, setRegOtpSent] = useState(false)
+  const regRecaptchaRef = useRef(null)
+  const [regRecaptcha, setRegRecaptcha] = useState(null)
+
+
+
+  async function firebaseRegister(firebaseUser) {
+    if (!form.username.trim() || !form.full_name.trim()) {
+      throw new Error('Enter username and full name before registering.')
+    }
+
+    const token = await firebaseUser.getIdToken()
+    const response = await fetch(`${API}/auth/firebase-register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id_token: token,
+        username: form.username.trim(),
+        full_name: form.full_name.trim(),
+        role,
+      }),
+    })
+
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      throw new Error(getLoginErrorMessage(data, 'Firebase registration failed.'))
+    }
+    setDone(true)
+  }
+
+  async function handleGoogleRegister() {
+    setError('')
+    if (!FIREBASE_ENABLED) {
+      setError('Firebase is not configured.')
+      return
+    }
+    if (!form.username.trim() || !form.full_name.trim()) {
+      setError('Enter username and full name before registering.')
+      return
+    }
+
+    setLoading(true)
+    try {
+      const fb = await getFirebaseAuth()
+      if (!fb) throw new Error('Firebase could not initialise.')
+      const { auth, GoogleAuthProvider, signInWithPopup } = fb
+      await auth.authStateReady()
+      const provider = new GoogleAuthProvider()
+      provider.setCustomParameters({ prompt: 'select_account' })
+      const result = await signInWithPopup(auth, provider)
+      await firebaseRegister(result.user)
+    } catch (err) {
+      if (err.code !== 'auth/popup-closed-by-user' &&
+          err.code !== 'auth/cancelled-popup-request') {
+        setError(err.message || 'Google registration failed.')
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleRegistrationOtp() {
+    setError('')
+    if (!form.username.trim() || !form.full_name.trim()) {
+      setError('Enter username and full name before registering.')
+      return
+    }
+    if (!regPhone.trim()) {
+      setError('Enter a phone number including country code.')
+      return
+    }
+    if (!FIREBASE_ENABLED) {
+      setError('Firebase is not configured.')
+      return
+    }
+
+    setLoading(true)
+    try {
+      const fb = await getFirebaseAuth()
+      if (!fb) throw new Error('Firebase could not initialise.')
+      const { auth, RecaptchaVerifier, signInWithPhoneNumber } = fb
+
+      if (!regRecaptcha) {
+        const verifier = new RecaptchaVerifier(
+          auth,
+          regRecaptchaRef.current,
+          { size: 'invisible' }
+        )
+        setRegRecaptcha(verifier)
+        const result = await signInWithPhoneNumber(auth, regPhone.trim(), verifier)
+        setRegConfirm(result)
+      } else {
+        const result = await signInWithPhoneNumber(auth, regPhone.trim(), regRecaptcha)
+        setRegConfirm(result)
+      }
+      setRegOtpSent(true)
+    } catch (err) {
+      setError(err.message || 'Could not send OTP.')
+      if (regRecaptcha) {
+        try { regRecaptcha.clear() } catch {}
+      }
+      setRegRecaptcha(null)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleRegistrationVerify() {
+    setError('')
+    if (!regConfirm || !regOtp.trim()) {
+      setError('Enter the OTP.')
+      return
+    }
+
+    setLoading(true)
+    try {
+      const credential = await regConfirm.confirm(regOtp.trim())
+      await firebaseRegister(credential.user)
+    } catch (err) {
+      setError(err.message || 'OTP verification or registration failed.')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -950,7 +1253,7 @@ function RoleRegisterModal({ role, onClose }) {
         {done ? (
           <div className="modal-success">
             <span className="modal-success-icon">
-              {isOp ? '📊' : '🔧'}
+              {isOp ? <LoginPngIcon name="operator" size={28} /> : <LoginPngIcon name="engineer" size={28} />}
             </span>
 
             <p style={{ color: accent }}>
@@ -981,6 +1284,65 @@ function RoleRegisterModal({ role, onClose }) {
               Account registration requires a reachable IntelliWatch server.
             </div>
 
+            <div className="login-field">
+              <label className="login-label">Register with Firebase</label>
+              <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+                <button type="button" className="login-extra-btn"
+                  disabled={loading}
+                  onClick={() => setFirebaseMethod('google')}>
+                  Google
+                </button>
+                <button type="button" className="login-extra-btn"
+                  disabled={loading}
+                  onClick={() => setFirebaseMethod('phone')}>
+                  Phone OTP
+                </button>
+              </div>
+            </div>
+
+            {firebaseMethod === 'google' && (
+              <button type="button" className="login-btn"
+                disabled={loading}
+                onClick={handleGoogleRegister}>
+                {loading ? <span className="login-spinner" /> : 'Register with Google'}
+              </button>
+            )}
+
+            {firebaseMethod === 'phone' && (
+              <div className="login-field">
+                <label className="login-label" htmlFor="firebase-reg-phone">
+                  Phone Number (include country code)
+                </label>
+                <input id="firebase-reg-phone" className="login-input"
+                  type="tel" placeholder="+91XXXXXXXXXX"
+                  value={regPhone} disabled={loading || regOtpSent}
+                  onChange={e => setRegPhone(e.target.value)} />
+
+                {!regOtpSent ? (
+                  <button type="button" className="login-btn"
+                    disabled={loading} onClick={handleRegistrationOtp}>
+                    {loading ? <span className="login-spinner" /> : 'Send OTP'}
+                  </button>
+                ) : (
+                  <>
+                    <label className="login-label" htmlFor="firebase-reg-otp">
+                      Verification OTP
+                    </label>
+                    <input id="firebase-reg-otp" className="login-input"
+                      inputMode="numeric" autoComplete="one-time-code"
+                      placeholder="Enter OTP" value={regOtp}
+                      disabled={loading}
+                      onChange={e => setRegOtp(e.target.value)} />
+                    <button type="button" className="login-btn"
+                      disabled={loading} onClick={handleRegistrationVerify}>
+                      {loading ? <span className="login-spinner" /> : 'Verify & Register'}
+                    </button>
+                  </>
+                )}
+                <div ref={regRecaptchaRef} />
+              </div>
+            )}
+
             <div className="login-form-row">
               <div className="login-field">
                 <label className="login-label" htmlFor="rg-u">
@@ -988,7 +1350,7 @@ function RoleRegisterModal({ role, onClose }) {
                 </label>
 
                 <div className="login-input-wrap">
-                  <span className="login-input-icon">👤</span>
+                  <span className="login-input-icon"><LoginPngIcon name="user" size={18} /></span>
 
                   <input
                     id="rg-u"
@@ -1012,7 +1374,7 @@ function RoleRegisterModal({ role, onClose }) {
                 </label>
 
                 <div className="login-input-wrap">
-                  <span className="login-input-icon">🎭</span>
+                  <span className="login-input-icon"><LoginPngIcon name="name" size={18} /></span>
 
                   <input
                     id="rg-n"
@@ -1039,7 +1401,7 @@ function RoleRegisterModal({ role, onClose }) {
               </label>
 
               <div className="login-input-wrap">
-                <span className="login-input-icon">🔒</span>
+                <span className="login-input-icon"><LoginPngIcon name="lock" size={18} /></span>
 
                 <input
                   id="rg-pw"
@@ -1073,7 +1435,7 @@ function RoleRegisterModal({ role, onClose }) {
               </label>
 
               <div className="login-input-wrap">
-                <span className="login-input-icon">🔒</span>
+                <span className="login-input-icon"><LoginPngIcon name="lock" size={18} /></span>
 
                 <input
                   id="rg-pw2"
@@ -1096,7 +1458,7 @@ function RoleRegisterModal({ role, onClose }) {
               )}
             </div>
 
-            {error && <div className="login-error">⚠️ {error}</div>}
+            {error && <div className="login-error"><LoginPngIcon name="warning" size={17} /> {error}</div>}
 
             <button
               className="login-btn"
@@ -1134,16 +1496,16 @@ function CreateAccountView({ onBackToLogin }) {
       title: 'Operator Account',
       desc: 'For personnel responsible for monitoring equipment and reviewing alerts.',
       btn: 'Create Operator Account',
-      icon: '📊',
+      icon: 'operator',
       accent: '#38bdf8',
       accentBg: '#0369a114',
       accentBdr: '#0369a155',
       accentGlow: '#0369a130',
       features: [
-        { icon: '📈', text: 'Real-time sensor monitoring' },
-        { icon: '🔍', text: 'Anomaly analysis dashboards' },
-        { icon: '🏷️', text: 'Label submission for ML training' },
-        { icon: '📋', text: 'Alert log and trend reports' },
+        { icon: 'monitoring', text: 'Real-time sensor monitoring' },
+        { icon: 'analytics', text: 'Anomaly analysis dashboards' },
+        { icon: 'label', text: 'Label submission for ML training' },
+        { icon: 'reports', text: 'Alert log and trend reports' },
       ],
     },
     {
@@ -1151,34 +1513,32 @@ function CreateAccountView({ onBackToLogin }) {
       title: 'Maintenance Engineer Account',
       desc: 'For personnel responsible for equipment maintenance and calibration.',
       btn: 'Create Engineer Account',
-      icon: '🔧',
+      icon: 'engineer',
       accent: '#34d399',
       accentBg: '#06522214',
       accentBdr: '#06522255',
       accentGlow: '#06522230',
       features: [
-        { icon: '⚙️', text: 'Equipment control commands' },
-        { icon: '🛠️', text: 'Maintenance dispatch and ACK' },
-        { icon: '🎛️', text: 'Sensor calibration access' },
-        { icon: '📊', text: 'Full anomaly and alert access' },
+        { icon: 'control', text: 'Equipment control commands' },
+        { icon: 'maintenance', text: 'Maintenance dispatch and ACK' },
+        { icon: 'calibration', text: 'Sensor calibration access' },
+        { icon: 'operator', text: 'Full anomaly and alert access' },
       ],
     },
   ]
 
   return (
     <div className="login-root">
-      <div className="login-bg">
-        <span className="orb orb-1" />
-        <span className="orb orb-2" />
-        <span className="orb orb-3" />
-        <span className="orb orb-4" />
-        <span className="orb orb-5" />
-        <span className="float-dot fd-1" />
-        <span className="float-dot fd-2" />
-        <span className="float-dot fd-3" />
-        <span className="float-dot fd-4" />
-        <span className="float-dot fd-5" />
-        <span className="float-dot fd-6" />
+      <div className="login-bg login-industrial-bg" aria-hidden="true">
+        <div className="industrial-grid" />
+        <div className="industrial-labels">
+          <span>VIBRATION</span>
+          <span>LIVE TELEMETRY</span>
+          <span>CURRENT · A</span>
+          <span>TEMP · °C</span>
+          <span>IoT SENSOR</span>
+          <span>AI ANALYTICS</span>
+        </div>
       </div>
 
       <div className="create-account-wrap">
@@ -1212,7 +1572,7 @@ function CreateAccountView({ onBackToLogin }) {
             >
               <div className="role-card-top">
                 <span className="role-card-icon">
-                  {r.icon}
+                  <LoginPngIcon name={r.icon} size={24} />
                 </span>
 
                 <h2 className="role-card-title">
@@ -1231,7 +1591,7 @@ function CreateAccountView({ onBackToLogin }) {
                 {r.features.map(f => (
                   <li key={f.text} className="role-card-feature">
                     <span className="role-card-feature-icon">
-                      {f.icon}
+                      <LoginPngIcon name={f.icon} size={18} />
                     </span>
 
                     <span className="role-card-feature-text">
@@ -1458,15 +1818,20 @@ export default function LoginPage({ onLogin }) {
         return
       }
       const { auth, GoogleAuthProvider, signInWithPopup } = fb
+      await auth.authStateReady()
+
       const provider = new GoogleAuthProvider()
+      provider.setCustomParameters({ prompt: 'select_account' })
       const result = await signInWithPopup(auth, provider)
-      const idToken = await result.user.getIdToken()
+      const firebaseUser = result.user
+
+      const idToken = await firebaseUser.getIdToken()
       const requestedRole = mode === 'admin' ? 'ADMIN' : activeRole
       const roleEmoji = requestedRole === 'ADMIN' ? '🛡️' : '📊'
       const response = await fetch(`${API}/auth/firebase-login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id_token: idToken, requested_role: requestedRole }),
+        body: JSON.stringify({ id_token: idToken }),
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) {
@@ -1550,7 +1915,7 @@ export default function LoginPage({ onLogin }) {
       const response = await fetch(`${API}/auth/firebase-login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id_token: idToken, requested_role: requestedRole }),
+        body: JSON.stringify({ id_token: idToken }),
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) {
@@ -1610,7 +1975,7 @@ export default function LoginPage({ onLogin }) {
       // Demo credentials create a local, restricted session.
       // They never authenticate against the real backend.
 
-      
+
 
       // ------------------------------------------------
       // 2. CHECK SERVICE AVAILABILITY
@@ -1896,18 +2261,16 @@ export default function LoginPage({ onLogin }) {
 
   return (
     <div className="login-root">
-      <div className="login-bg">
-        <span className="orb orb-1" />
-        <span className="orb orb-2" />
-        <span className="orb orb-3" />
-        <span className="orb orb-4" />
-        <span className="orb orb-5" />
-        <span className="float-dot fd-1" />
-        <span className="float-dot fd-2" />
-        <span className="float-dot fd-3" />
-        <span className="float-dot fd-4" />
-        <span className="float-dot fd-5" />
-        <span className="float-dot fd-6" />
+      <div className="login-bg login-industrial-bg" aria-hidden="true">
+        <div className="industrial-grid" />
+        <div className="industrial-labels">
+          <span>VIBRATION</span>
+          <span>LIVE TELEMETRY</span>
+          <span>CURRENT · A</span>
+          <span>TEMP · °C</span>
+          <span>IoT SENSOR</span>
+          <span>AI ANALYTICS</span>
+        </div>
       </div>
 
       <div className="login-stack">
@@ -1937,7 +2300,7 @@ export default function LoginPage({ onLogin }) {
               className={`mode-tab${mode === 'operator' ? ' mode-tab--active' : ''}`}
               onClick={() => switchMode('operator')}
             >
-              <span className="mode-tab-icon">📊</span>
+              <span className="mode-tab-icon"><LoginPngIcon name="roleTab" size={22} /></span>
 
               <span className="mode-tab-text">
                 <span className="mode-tab-title">
@@ -1955,7 +2318,7 @@ export default function LoginPage({ onLogin }) {
               className={`mode-tab mode-tab--admin${mode === 'admin' ? ' mode-tab--active-admin' : ''}`}
               onClick={() => switchMode('admin')}
             >
-              <span className="mode-tab-icon">🛡️</span>
+              <span className="mode-tab-icon"><LoginPngIcon name="admin" size={22} /></span>
 
               <span className="mode-tab-text">
                 <span className="mode-tab-title">
@@ -1979,7 +2342,7 @@ export default function LoginPage({ onLogin }) {
                 className={`subrole-btn${activeRole === 'OPERATOR' ? ' subrole-btn--active subrole-btn--op' : ''}`}
                 onClick={() => switchActiveRole('OPERATOR')}
               >
-                📊 Operator
+                <LoginPngIcon name="operator" size={18} /> Operator
               </button>
 
               <button
@@ -1987,7 +2350,7 @@ export default function LoginPage({ onLogin }) {
                 className={`subrole-btn${activeRole === 'MAINTENANCE_ENGINEER' ? ' subrole-btn--active subrole-btn--eng' : ''}`}
                 onClick={() => switchActiveRole('MAINTENANCE_ENGINEER')}
               >
-                🔧 Engineer
+                <LoginPngIcon name="engineer" size={18} /> Engineer
               </button>
             </div>
           )}
@@ -2000,7 +2363,7 @@ export default function LoginPage({ onLogin }) {
               className={`signin-method-btn${signMethod === 'password' ? ' signin-method-btn--active' : ''}`}
               onClick={() => setSignMethod('password')}
             >
-              🔑 Password
+              <LoginPngIcon name="key" size={18} /> Password
             </button>
             <button
               type="button"
@@ -2020,20 +2383,20 @@ export default function LoginPage({ onLogin }) {
               className={`signin-method-btn${signMethod === 'phone' ? ' signin-method-btn--active' : ''}`}
               onClick={() => { setSignMethod('phone'); setOtpSent(false); setOtp(''); setPhone('') }}
             >
-              📱 Phone + OTP
+              <LoginPngIcon name="phone" size={18} /> Phone + OTP
             </button>
           </div>
 
           {/* ── ACTIVE METHOD FORM ── */}
 
-          {error && <div className="login-error" role="alert" style={{marginBottom:10}}>⚠️ {error}</div>}
+          {error && <div className="login-error" role="alert" style={{marginBottom:10}}><LoginPngIcon name="warning" size={17} /> {error}</div>}
 
           {/* PASSWORD */}
           {signMethod === 'password' && (
             <form className="login-form" onSubmit={handleSubmit} autoComplete="off" noValidate>
               <div className="login-field">
                 <div className="login-input-wrap">
-                  <span className="login-input-icon">👤</span>
+                  <span className="login-input-icon"><LoginPngIcon name="user" size={18} /></span>
                   <input
                     id="iw-username"
                     className="login-input"
@@ -2049,7 +2412,7 @@ export default function LoginPage({ onLogin }) {
               </div>
               <div className="login-field">
                 <div className="login-input-wrap">
-                  <span className="login-input-icon">🔒</span>
+                  <span className="login-input-icon"><LoginPngIcon name="lock" size={18} /></span>
                   <input
                     id="iw-password"
                     className="login-input"
@@ -2101,18 +2464,13 @@ export default function LoginPage({ onLogin }) {
                       <path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.5l-6.8-5.3c-2 1.4-4.6 2.3-8.4 2.3-6.2 0-11.5-4.2-13.3-9.9l-8.2 6C6.5 42.5 14.6 48 24 48z"/>
                     </svg>
                     {mode === 'admin'
-                      ? 'Sign in as 🛡️ Admin'
+                      ? 'Sign in as Admin'
                       : activeRole === 'MAINTENANCE_ENGINEER'
-                        ? 'Sign in as 📊 Engineer'
-                        : 'Sign in as 📊 Operator'}
+                        ? 'Sign in as Engineer'
+                        : 'Sign in as Operator'}
                   </>
                 )}
               </button>
-              <p className="signin-panel-domain-note">
-                ⚠️ If you see an "unauthorised domain" error, go to{' '}
-                <strong>Firebase Console → Authentication → Settings → Authorised domains</strong>{' '}
-                and add <code>miniproject5.vercel.app</code>.
-              </p>
             </div>
           )}
 
@@ -2120,13 +2478,13 @@ export default function LoginPage({ onLogin }) {
           {signMethod === 'phone' && (
             <div className="login-form signin-single-panel">
               <div className="signin-blaze-badge">
-                ⚠️ Notice: Phone OTP incurs SMS charges and requires an active Firebase Blaze billing plan.
+                <LoginPngIcon name="warning" size={17} /> Notice: Phone OTP incurs SMS charges and requires an active Firebase Blaze billing plan.
               </div>
               {!otpSent ? (
                 <form onSubmit={handleSendOtp} noValidate>
                   <div className="login-field">
                     <div className="login-input-wrap">
-                      <span className="login-input-icon">📱</span>
+                      <span className="login-input-icon"><LoginPngIcon name="phone" size={18} /></span>
                       <input
                         id="iw-phone"
                         className="login-input"
@@ -2141,7 +2499,7 @@ export default function LoginPage({ onLogin }) {
                   </div>
                   <div ref={recaptchaContainerRef} />
                   <button className="login-btn" type="submit" disabled={loading}>
-                    {loading ? <span className="login-spinner" /> : '📱 Send OTP'}
+                    {loading ? <span className="login-spinner" /> : 'Send OTP'}
                   </button>
                 </form>
               ) : (
@@ -2149,7 +2507,7 @@ export default function LoginPage({ onLogin }) {
                   <p className="signin-panel-hint">OTP sent to <strong>{phone}</strong></p>
                   <div className="login-field">
                     <div className="login-input-wrap">
-                      <span className="login-input-icon">🔢</span>
+                      <span className="login-input-icon"><LoginPngIcon name="otp" size={18} /></span>
                       <input
                         id="iw-otp"
                         className="login-input"
@@ -2187,11 +2545,7 @@ export default function LoginPage({ onLogin }) {
               type="button"
               className="login-btn"
               aria-label="Enter Offline Demo"
-              onClick={() =>
-                completeDemoLogin(
-                  mode === 'admin' ? 'ADMIN' : activeRole
-                )
-              }
+              onClick={() => completeDemoLogin('OPERATOR')}
               disabled={loading}
             >
               Enter Offline Demo
@@ -2228,6 +2582,13 @@ export default function LoginPage({ onLogin }) {
                 <button
                   type="button"
                   className="login-extra-btn login-extra-btn--admin"
+                  onClick={() => setModal('admin-application')}
+                >
+                  Apply for Admin Approval
+                </button>
+                <button
+                  type="button"
+                  className="login-extra-btn login-extra-btn--admin"
                   onClick={() => setModal('admin-register')}
                 >
                   Register as Admin
@@ -2250,7 +2611,7 @@ export default function LoginPage({ onLogin }) {
             className="new-here-btn new-here-btn--op"
             onClick={() => setView('create')}
           >
-            📊 Operator
+            <LoginPngIcon name="operator" size={18} /> Operator
           </button>
 
           <button
@@ -2258,13 +2619,17 @@ export default function LoginPage({ onLogin }) {
             className="new-here-btn new-here-btn--eng"
             onClick={() => setView('create')}
           >
-            🔧 Engineer
+            <LoginPngIcon name="engineer" size={18} /> Engineer
           </button>
         </div>
       </div>
 
 
       {/* ONLINE-ONLY MODALS */}
+
+      {modal === 'admin-application' && (
+        <AdminApplicationModal onClose={() => setModal(null)} />
+      )}
 
       {modal === 'admin-register' && (
         <AdminRegisterModal

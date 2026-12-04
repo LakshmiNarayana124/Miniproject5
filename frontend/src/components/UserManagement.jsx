@@ -50,6 +50,122 @@ function StatusDot({ active }) {
 // ADMIN INVITE PANEL
 // ==================================================
 
+function AdminApplicationsPanel({ token }) {
+  const [applications, setApplications] = useState([])
+  const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [processing, setProcessing] = useState(null)
+  const [error, setError] = useState('')
+
+  const loadApplications = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const response = await fetch(`${API}/auth/admin-applications`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        setError(data.detail || 'Unable to load admin applications.')
+        return
+      }
+      setApplications(Array.isArray(data) ? data : data.applications || [])
+    } catch {
+      setError('Unable to connect to the server.')
+    } finally {
+      setLoading(false)
+    }
+  }, [token])
+
+  useEffect(() => {
+    if (open) loadApplications()
+  }, [open, loadApplications])
+
+  async function reviewApplication(id, action) {
+    let reason = ''
+    if (action === 'reject') {
+      reason = window.prompt('Enter the reason for rejection:')
+      if (reason === null) return
+      reason = reason.trim()
+      if (!reason) {
+        setError('A rejection reason is required.')
+        return
+      }
+    }
+
+    setProcessing(id)
+    setError('')
+    try {
+      const response = await fetch(`${API}/auth/admin-applications/${id}/${action}`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(action === 'reject' ? { 'Content-Type': 'application/json' } : {}),
+        },
+        ...(action === 'reject' ? { body: JSON.stringify({ reason }) } : {}),
+      })
+
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        setError(data.detail || `Unable to ${action} application.`)
+        return
+      }
+      await loadApplications()
+    } catch {
+      setError('Unable to connect to the server.')
+    } finally {
+      setProcessing(null)
+    }
+  }
+
+  return (
+    <div className="um-admin-applications">
+      <button type="button" className="um-btn um-btn--ghost" onClick={() => setOpen(v => !v)}>
+        {open ? 'Hide Admin Applications' : 'Review Admin Applications'}
+      </button>
+
+      {open && (
+        <div className="um-admin-applications-content">
+          <div className="um-admin-applications-header">
+            <strong>Pending Admin Applications</strong>
+            <button type="button" className="um-btn um-btn--ghost um-btn--sm" onClick={loadApplications} disabled={loading}>
+              Refresh
+            </button>
+          </div>
+
+          {error && <div className="um-alert-error um-alert-error--sm">{error}</div>}
+
+          {loading ? (
+            <p className="um-empty">Loading applications...</p>
+          ) : applications.length === 0 ? (
+            <p className="um-empty">No pending admin applications.</p>
+          ) : (
+            <div className="um-admin-application-list">
+              {applications.map(app => (
+                <div className="um-admin-application-item" key={app.id}>
+                  <div className="um-admin-application-details">
+                    <strong>{app.full_name}</strong>
+                    <span>@{app.username}</span>
+                    <span>{app.provider || 'Google'}</span>
+                    <span>{app.created_at ? new Date(app.created_at).toLocaleString() : ''}</span>
+                  </div>
+                  <div className="um-admin-application-actions">
+                    <button type="button" className="um-btn um-btn--success um-btn--sm" disabled={processing !== null} onClick={() => reviewApplication(app.id, 'approve')}>
+                      {processing === app.id ? 'Processing...' : 'Approve'}
+                    </button>
+                    <button type="button" className="um-btn um-btn--danger um-btn--sm" disabled={processing !== null} onClick={() => reviewApplication(app.id, 'reject')}>
+                      Reject
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
 function AdminInvitePanel({ token }) {
   const lang = useLang()
 
@@ -153,7 +269,7 @@ function AdminInvitePanel({ token }) {
         </span>
 
         <span className="um-invite-toggle-caret">
-          {open ? '▲' : '▼'}
+          {open ? 'â–²' : 'â–¼'}
         </span>
       </button>
 
@@ -162,7 +278,7 @@ function AdminInvitePanel({ token }) {
           <p className="um-invite-desc">
             Generate a single-use, 24-hour token to invite a new co-admin.
             Share it <strong>securely</strong> (in person or via a private channel).
-            The person uses it on the login page under <em>Admin Mode → Register with Invite</em>.
+            The person uses it on the login page under <em>Admin Mode â†’ Register with Invite</em>.
           </p>
 
           <div className="um-invite-actions">
@@ -1001,7 +1117,7 @@ export default function UserManagement({
       setUsers(data.users || [])
     } catch {
       setError(
-        t('um_err_network', lang) + ' — cannot reach the server.'
+        t('um_err_network', lang) + ' â€” cannot reach the server.'
       )
     }
 
@@ -1205,6 +1321,11 @@ export default function UserManagement({
               </div>
 
               {/* Admin invite panel */}
+              {/* Admin application review */}
+              {role === 'ADMIN' && (
+                <AdminApplicationsPanel token={token} />
+              )}
+
               {role === 'ADMIN' && (
                 <AdminInvitePanel token={token} />
               )}
@@ -1319,7 +1440,7 @@ export default function UserManagement({
                                 </button>
                               )}
 
-                              {/* Delete — only non-Admin accounts */}
+                              {/* Delete â€” only non-Admin accounts */}
                               {u.role !== 'ADMIN' && (
                                 confirmDelete === u.id ? (
                                   <span className="um-confirm-row">
