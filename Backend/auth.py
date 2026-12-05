@@ -48,6 +48,7 @@ from database import (
     update_last_login,
     get_connection,
     _exec,
+    _fetchall,
     get_user_permission_overrides,
     set_user_permission,
     clear_user_permission_override,
@@ -1541,10 +1542,7 @@ async def list_users(
 
         query += " ORDER BY id"
 
-        users = [
-            dict(row)
-            for row in connection.execute(query).fetchall()
-        ]
+        users = _fetchall(connection, query)
 
         return {
             "success": True,
