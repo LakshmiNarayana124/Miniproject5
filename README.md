@@ -13,15 +13,16 @@ The system combines vibration, temperature, and electrical-current monitoring wi
 
 | Component | Platform | URL |
 |---|---|---|
-| Frontend | Vercel Preview | https://miniproject5-git-deploy-intelliwatch-dec-2026-n0t7h1in-g.vercel.app/ |
+| Frontend (Preview alias) | Vercel | https://miniproject5-git-deploy-intelliwatch-dec-2026-n0t7h1in-g.vercel.app/ |
+| Latest Preview deployment | Vercel | https://miniproject5-nf0krtr45-n0t7h1in-g.vercel.app/ |
 | Backend API | Render | https://intelliwatch-backend.onrender.com/ |
 | API Documentation | FastAPI / Swagger | https://intelliwatch-backend.onrender.com/docs |
 | Registration Status | Backend API | https://intelliwatch-backend.onrender.com/auth/registration-status |
 | Source Code | GitHub | https://github.com/LakshmiNarayana124/Miniproject5 |
 
-**Deployment status:** Backend successfully initialized its database and application services on Render. The frontend is deployed on Vercel as a preview deployment.
+**Frontend deployment:** The listed Vercel URLs refer to the Preview deployment for deploy/intelliwatch-dec-2026. They are not the Production deployment.
 
----
+**Production URL note:** The Vercel project alias https://miniproject5.vercel.app/ currently points to an older deployment and is intentionally not listed as the current frontend.
 
 ## Key Features
 
@@ -262,7 +263,10 @@ npm run dev
 Configure the frontend API endpoint using the Vite environment variable:
 
 ```env
-VITE_API_URL=https://intelliwatch-backend.onrender.com
+# frontend/.env.local (standard local HTTP setup)
+VITE_API_URL=http://localhost:8000
+
+# For an HTTPS local setup, use the matching backend HTTPS URL instead.
 ```
 
 Use the appropriate environment configuration for your local or deployed environment.
