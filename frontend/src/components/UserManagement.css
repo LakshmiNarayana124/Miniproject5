@@ -581,3 +581,45 @@
 }
 .um-admin-application-details span { font-size: 12px; opacity: 0.75; }
 .um-admin-application-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* User Management PNG icons */
+.um-page-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.um-page-title > img {
+  width: 27px;
+  height: 27px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.um-button-icon {
+  width: 17px;
+  height: 17px;
+  object-fit: contain;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.um-invite-toggle-icon {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.um-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.um-modal-title img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  flex-shrink: 0;
+}

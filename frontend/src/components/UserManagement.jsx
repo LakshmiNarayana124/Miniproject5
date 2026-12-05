@@ -1,4 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
+import userManagementIcon from '../assets/user-management.png'
+import addUserIcon from '../assets/add-user.png'
+import invitationIcon from '../assets/invitation.png'
 import { t } from '../i18n'
 import useLang from '../useLang'
 import './UserManagement.css'
@@ -256,7 +259,7 @@ function AdminInvitePanel({ token }) {
         onClick={() => setOpen(o => !o)}
         type="button"
       >
-        <span className="um-invite-toggle-icon">&#x1F511;</span>
+        <img className="um-invite-toggle-icon" src={invitationIcon} alt="" aria-hidden="true" />
 
         <span className="um-invite-toggle-text">
           Co-Admin Invite System
@@ -268,9 +271,7 @@ function AdminInvitePanel({ token }) {
           )}
         </span>
 
-        <span className="um-invite-toggle-caret">
-          {open ? 'â–²' : 'â–¼'}
-        </span>
+        <span className="um-invite-toggle-caret">{open ? "▲" : "▼"}</span>
       </button>
 
       {open && (
@@ -278,7 +279,7 @@ function AdminInvitePanel({ token }) {
           <p className="um-invite-desc">
             Generate a single-use, 24-hour token to invite a new co-admin.
             Share it <strong>securely</strong> (in person or via a private channel).
-            The person uses it on the login page under <em>Admin Mode â†’ Register with Invite</em>.
+            The person uses it on the login page under <em>Admin Mode → Register with Invite</em>.
           </p>
 
           <div className="um-invite-actions">
@@ -949,7 +950,7 @@ function CreateUserModal({
         aria-modal="true"
       >
         <div className="um-modal-header">
-          <h3>&#x2795; Create New User</h3>
+          <h3 className="um-modal-title"><img src={addUserIcon} alt="" aria-hidden="true" /> Create New User</h3>
 
           <button
             className="um-modal-close"
@@ -1117,7 +1118,7 @@ export default function UserManagement({
       setUsers(data.users || [])
     } catch {
       setError(
-        t('um_err_network', lang) + ' â€” cannot reach the server.'
+        t('um_err_network', lang) + ' — cannot reach the server.'
       )
     }
 
@@ -1215,9 +1216,7 @@ export default function UserManagement({
             INTELLIWATCH / ADMIN
           </div>
 
-          <h1 className="um-page-title">
-            &#x1F465; User Management
-          </h1>
+          <h1 className="um-page-title"><img src={userManagementIcon} alt="" aria-hidden="true" /> User Management</h1>
 
           <p className="um-page-sub">
             Manage all accounts. Promote users to admin, generate co-admin
@@ -1230,7 +1229,7 @@ export default function UserManagement({
           className="um-btn um-btn--primary"
           onClick={() => setShowCreate(true)}
         >
-          &#x2795; New User
+          <img className="um-button-icon" src={addUserIcon} alt="" aria-hidden="true" /> New User
         </button>
       </div>
 
@@ -1440,7 +1439,7 @@ export default function UserManagement({
                                 </button>
                               )}
 
-                              {/* Delete â€” only non-Admin accounts */}
+                              {/* Delete — only non-Admin accounts */}
                               {u.role !== 'ADMIN' && (
                                 confirmDelete === u.id ? (
                                   <span className="um-confirm-row">
