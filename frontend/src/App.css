@@ -84,18 +84,18 @@
 
 /* Admin nav link — purple tint */
 .nav-link--admin {
-  color: #a78bfa;
+  color: #38bdf8;
 }
 
 .nav-link--admin:hover {
-  background: #7c3aed18;
-  color: #c4b5fd;
+  background: #0891b218;
+  color: #7dd3fc;
 }
 
 .nav-link--admin.nav-active {
-  background: #7c3aed18;
-  border-color: #7c3aed40;
-  color: #c4b5fd;
+  background: #0891b218;
+  border-color: #0891b240;
+  color: #7dd3fc;
 }
 
 /* ── Right controls ──────────────────────────────────────────────────────── */
@@ -236,9 +236,9 @@
 }
 
 .sys-uncertain {
-  color: #a855f7;
-  border-color: #a855f740;
-  background: #a855f712;
+  color: #64748b;
+  border-color: #64748b40;
+  background: #64748b12;
 }
 
 @keyframes flashBg {
@@ -297,8 +297,8 @@
 }
 
 .theme-toggle:hover {
-  border-color: #aa3bff;
-  background: #aa3bff15;
+  border-color: #0891b2;
+  background: #0891b215;
 }
 
 /* ── User area ───────────────────────────────────────────────────────────── */
@@ -360,8 +360,8 @@
 }
 
 .hamburger:hover {
-  border-color: #aa3bff;
-  background: #aa3bff12;
+  border-color: #0891b2;
+  background: #0891b212;
 }
 
 /* ── Mobile navbar ───────────────────────────────────────────────────────── */
@@ -1045,7 +1045,7 @@
 
 .iot-note code {
   background: var(--border);
-  color: #aa3bff;
+  color: #0891b2;
   padding: 2px 6px;
   border-radius: 4px;
   font-size: 11px;
@@ -1261,8 +1261,8 @@
 }
 
 .navbar-lang-btn:hover {
-  border-color: #aa3bff;
-  background: #aa3bff12;
+  border-color: #0891b2;
+  background: #0891b212;
 }
 
 .lang-caret {
@@ -1320,13 +1320,13 @@
 }
 
 .lang-opt-active {
-  background: #aa3bff12;
+  background: #0891b212;
 }
 
 .nlopt-code {
   font-size: 11px;
   font-weight: 700;
-  color: #aa3bff;
+  color: #0891b2;
   min-width: 22px;
 }
 

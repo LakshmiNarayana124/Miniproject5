@@ -386,7 +386,7 @@ function SystemStatusOverview({
       icon: 'safety_shield',
       titleKey: 'sys_overview_uncertain',
       msgKey: 'sys_msg_awaiting',
-      color: '#a855f7',
+      color: '#64748b',
     },
 
     'awaiting-iot': {

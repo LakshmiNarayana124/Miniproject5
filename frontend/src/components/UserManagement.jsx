@@ -9,7 +9,7 @@ import './UserManagement.css'
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
 const ROLE_COLORS = {
-  ADMIN:               { bg: '#7c3aed22', border: '#7c3aed60', text: '#a78bfa' },
+  ADMIN:               { bg: '#0891b222', border: '#0891b260', text: '#38bdf8' },
   OPERATOR:            { bg: '#0369a122', border: '#0369a160', text: '#38bdf8' },
   MAINTENANCE_ENGINEER:{ bg: '#06522222', border: '#06522260', text: '#34d399' },
 }

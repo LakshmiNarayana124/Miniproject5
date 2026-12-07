@@ -144,9 +144,9 @@ function ActionBanner({ status, lang }) {
     uncertain: {
       title: '🔍 Verifying Sensor Data',
       body: 'Readings are being cross-checked against known baselines. Stand by.',
-      bg: '#a855f710',
-      border: '#a855f730',
-      color: '#a855f7',
+      bg: '#64748b10',
+      border: '#64748b30',
+      color: '#64748b',
       icon: 'critical',
       pulse: false,
     },

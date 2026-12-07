@@ -9,7 +9,7 @@
 .um-breadcrumb {
   font-size: 11px;
   letter-spacing: 2px;
-  color: #7c3aed;
+  color: #0891b2;
   font-weight: 700;
   margin-bottom: 6px;
 }
@@ -157,8 +157,8 @@
 .um-you-tag {
   font-size: 9px;
   padding: 1px 5px;
-  background: #7c3aed30;
-  color: #a78bfa;
+  background: #0891b230;
+  color: #38bdf8;
   border-radius: 4px;
   font-weight: 700;
   letter-spacing: 0.5px;
@@ -200,7 +200,7 @@
 }
 
 .um-btn--primary {
-  background: linear-gradient(135deg, #7c3aed, #4f46e5);
+  background: linear-gradient(135deg, #0891b2, #4f46e5);
   color: white;
   padding: 9px 18px;
   font-size: 13px;
@@ -400,8 +400,8 @@
 }
 
 .um-input:focus, .um-select:focus {
-  border-color: #7c3aed;
-  box-shadow: 0 0 0 3px #7c3aed18;
+  border-color: #0891b2;
+  box-shadow: 0 0 0 3px #0891b218;
 }
 
 .um-error {
@@ -443,17 +443,17 @@
 .um-btn--promote {
   background: rgba(124,58,237,0.12);
   border-color: rgba(124,58,237,0.4);
-  color: #a78bfa;
+  color: #38bdf8;
 }
 .um-btn--promote:hover:not(:disabled) { background: rgba(124,58,237,0.22); }
 
 /* ── Admin invite panel ──────────────────────────────────────────────────── */
 .um-invite-panel {
-  border: 1px solid #7c3aed40;
+  border: 1px solid #0891b240;
   border-radius: 12px;
   overflow: hidden;
   margin-bottom: 16px;
-  background: #7c3aed08;
+  background: #0891b208;
 }
 
 .um-invite-toggle {
@@ -462,18 +462,18 @@
   cursor: pointer; font-family: inherit; text-align: left;
   transition: background 0.15s;
 }
-.um-invite-toggle:hover { background: #7c3aed12; }
+.um-invite-toggle:hover { background: #0891b212; }
 
 .um-invite-toggle-icon { font-size: 18px; flex-shrink: 0; }
-.um-invite-toggle-text { flex: 1; font-size: 13px; font-weight: 700; color: #c4b5fd; display: flex; align-items: center; gap: 8px; }
+.um-invite-toggle-text { flex: 1; font-size: 13px; font-weight: 700; color: #7dd3fc; display: flex; align-items: center; gap: 8px; }
 .um-invite-toggle-caret { font-size: 10px; color: #64748b; }
 
 .um-invite-badge {
-  background: #7c3aed30; color: #c4b5fd; border: 1px solid #7c3aed50;
+  background: #0891b230; color: #7dd3fc; border: 1px solid #0891b250;
   border-radius: 20px; padding: 1px 7px; font-size: 10px; font-weight: 700;
 }
 
-.um-invite-body { padding: 0 16px 16px; border-top: 1px solid #7c3aed25; }
+.um-invite-body { padding: 0 16px 16px; border-top: 1px solid #0891b225; }
 
 .um-invite-desc {
   font-size: 12px; color: #94a3b8; line-height: 1.6; margin: 12px 0 14px;
@@ -485,11 +485,11 @@
 
 /* Generated token box */
 .um-token-box {
-  background: #1e293b; border: 1px solid #7c3aed50;
+  background: #1e293b; border: 1px solid #0891b250;
   border-radius: 10px; padding: 14px; margin-bottom: 14px;
 }
 .um-token-header  { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 6px; }
-.um-token-label   { font-size: 12px; font-weight: 700; color: #c4b5fd; }
+.um-token-label   { font-size: 12px; font-weight: 700; color: #7dd3fc; }
 .um-token-expiry  { font-size: 10px; color: #64748b; }
 
 .um-token-value-row {
@@ -498,7 +498,7 @@
   padding: 8px 12px; margin-bottom: 10px;
 }
 .um-token-value {
-  flex: 1; font-family: monospace; font-size: 11px; color: #a78bfa;
+  flex: 1; font-family: monospace; font-size: 11px; color: #38bdf8;
   word-break: break-all; min-width: 0;
   user-select: all;
 }
@@ -519,7 +519,7 @@
 .um-pending-item:last-child { border-bottom: none; }
 .um-pending-by  { color: #e2e8f0; }
 .um-pending-exp { color: #f59e0b; }
-.um-pending-tok code { color: #a78bfa; font-size: 10px; }
+.um-pending-tok code { color: #38bdf8; font-size: 10px; }
 
 .um-invite-empty { font-size: 12px; color: #4a5070; margin: 10px 0 0; }
 

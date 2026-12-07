@@ -550,8 +550,8 @@ export default function HistoryPage({
                 <Area
                   type="monotone"
                   dataKey="chartValue"
-                  stroke="#8b5cf6"
-                  fill="#8b5cf6"
+                  stroke="#0e7490"
+                  fill="#0e7490"
                   fillOpacity={0.16}
                   name={copy.reading}
                 />

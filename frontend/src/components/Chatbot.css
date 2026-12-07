@@ -124,9 +124,9 @@
   border-radius: 20px;
 
   box-shadow:
-    0 0 0 1px #7c3aed20,
+    0 0 0 1px #0891b220,
     0 24px 64px rgba(0,0,0,.6),
-    0 0 60px #7c3aed18;
+    0 0 60px #0891b218;
 
   overflow: hidden;
 
@@ -827,7 +827,7 @@
 .light .chat-msg-bot .chat-bubble {
   background: #f0eeff;
   color: #202c40;
-  border-color: #7c3aed20;
+  border-color: #0891b220;
 }
 
 .light .chatbot-chips {
@@ -842,8 +842,8 @@
 
 .light .chip:hover {
   background: #ede9fe;
-  border-color: #7c3aed40;
-  color: #6d28d9;
+  border-color: #0891b240;
+  color: #0e7490;
 }
 
 .light .chatbot-input {
@@ -853,7 +853,7 @@
 }
 
 .light .chatbot-input:focus {
-  border-color: #7c3aed;
+  border-color: #0891b2;
 }
 
 .light .lang-dropdown {
@@ -877,7 +877,7 @@
 
 .light .chatbot-icon-btn:hover {
   background: #ede9fe;
-  color: #6d28d9;
+  color: #0e7490;
 }
 
 .light .attach-file {
@@ -891,8 +891,8 @@
 
 .light .pending-file-chip {
   background: #f0eeff;
-  border-color: #7c3aed40;
-  color: #6d28d9;
+  border-color: #0891b240;
+  color: #0e7490;
 }
 
 

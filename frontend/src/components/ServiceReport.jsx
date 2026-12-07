@@ -164,13 +164,13 @@ const LOGO_SVG_UNUSED = `<svg width="62" height="40" viewBox="0 0 186 120" fill=
       <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
     </linearGradient>
     <linearGradient id="sr_lowerLid" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%"   stop-color="#7c3aed"/>
-      <stop offset="50%"  stop-color="#a855f7"/>
+      <stop offset="0%"   stop-color="#0891b2"/>
+      <stop offset="50%"  stop-color="#64748b"/>
       <stop offset="100%" stop-color="#be185d"/>
     </linearGradient>
     <radialGradient id="sr_iris" cx="38%" cy="35%" r="62%">
-      <stop offset="0%"   stop-color="#c4b5fd"/>
-      <stop offset="25%"  stop-color="#7c3aed"/>
+      <stop offset="0%"   stop-color="#7dd3fc"/>
+      <stop offset="25%"  stop-color="#0891b2"/>
       <stop offset="60%"  stop-color="#4c1d95"/>
       <stop offset="100%" stop-color="#0f0520"/>
     </radialGradient>
@@ -199,7 +199,7 @@ const LOGO_SVG_UNUSED = `<svg width="62" height="40" viewBox="0 0 186 120" fill=
   <path d="M16 64 Q34 92 70 100 Q100 106 128 96 Q152 88 170 68" fill="none" stroke="url(#sr_lowerLid)" stroke-width="4" stroke-linecap="round" opacity="0.9"/>
   <path d="M4 60 L18 50" fill="none" stroke="#0a1a6e" stroke-width="4" stroke-linecap="round"/>
   <circle cx="93" cy="60" r="28" fill="url(#sr_iris)"/>
-  <circle cx="93" cy="60" r="28" fill="none" stroke="#6d28d9" stroke-width="1.5" opacity="0.6"/>
+  <circle cx="93" cy="60" r="28" fill="none" stroke="#0e7490" stroke-width="1.5" opacity="0.6"/>
   <circle cx="93" cy="60" r="13" fill="#050112"/>
   <circle cx="83" cy="50" r="7" fill="white" fill-opacity="0.65"/>
   <circle cx="98" cy="53" r="3" fill="white" fill-opacity="0.3"/>
