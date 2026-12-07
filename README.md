@@ -3,478 +3,542 @@
 
 IntelliWatch is an AI/ML-powered condition-monitoring and decision-support platform designed to identify abnormal operating conditions in industrial equipment using sensor data, machine learning, and IoT integration.
 
-The system combines vibration, temperature, and electrical-current monitoring with anomaly classification, predictive maintenance insights, alert management, equipment visualization, and role-based access control.
+The system combines vibration, temperature, and electrical-current monitoring with anomaly classification, predictive maintenance insights, alert management, equipment visualization, and remote monitoring.
 
-> **Project scope:** Academic, simulation-first hardware and software prototype. IntelliWatch is not a certified industrial safety controller. Physical actuation is disabled in the deployed cloud environment.
+IntelliWatch is developed as an academic hardware-software prototype demonstrating real-time monitoring, anomaly detection, predictive maintenance concepts, and IoT-based decision support.
 
 ---
 
 ## Live Deployment
 
-| Component | Platform | URL |
-|---|---|---|
-| **Frontend Application** | Vercel Preview | https://miniproject5-git-deploy-intelliwatch-dec-2026-n0t7h1in-g.vercel.app/ |
-| Latest Immutable Preview | Vercel | https://miniproject5-nf0krtr45-n0t7h1in-g.vercel.app/ |
-| Backend API | Render | https://intelliwatch-backend.onrender.com/ |
-| API Documentation | FastAPI / Swagger | https://intelliwatch-backend.onrender.com/docs |
-| OpenAPI Specification | FastAPI | https://intelliwatch-backend.onrender.com/openapi.json |
-| Health Check | Backend API | https://intelliwatch-backend.onrender.com/health |
-| Registration Status | Backend API | https://intelliwatch-backend.onrender.com/auth/registration-status |
-| Source Code | GitHub | https://github.com/LakshmiNarayana124/Miniproject5 |
-| Deployment Branch | GitHub | https://github.com/LakshmiNarayana124/Miniproject5/tree/deploy/intelliwatch-dec-2026 |
+| Component | URL |
+|---|---|
+| **Latest Vercel Production Deployment** | https://miniproject5-csw2jhxia-n0t7h1in-g.vercel.app/ |
+| **Vercel Branch Alias** | https://miniproject5-git-deploy-intelliwatch-dec-2026-n0t7h1in-g.vercel.app/ |
+| **Backend API (Render)** | https://intelliwatch-backend.onrender.com/ |
+| **Backend Health Check** | https://intelliwatch-backend.onrender.com/health |
+| **API Documentation** | https://intelliwatch-backend.onrender.com/docs |
+| **OpenAPI Specification** | https://intelliwatch-backend.onrender.com/openapi.json |
+| **Registration Status** | https://intelliwatch-backend.onrender.com/auth/registration-status |
 
-**Deployment information:**
-- Frontend: Vercel Preview deployment, latest inspected deployment status: Ready.
-- Backend: Hosted on Render.
-- The branch preview alias points to the latest inspected preview deployment.
-- The immutable preview URL identifies that specific deployment.
-- The `miniproject5.vercel.app` production alias is not listed as the current application URL because its inspected deployment is older.
+The Vercel branch alias and latest immutable deployment URL were verified against the Vercel deployment records. The Render service URL is the configured backend address.
 
 ---
 
 ## Table of Contents
 
-1. [Key Features](#key-features)
-2. [Research and Literature Review](#research-and-literature-review)
-3. [System Architecture](#system-architecture)
-4. [Hardware Components](#hardware-components)
-5. [Machine Learning](#machine-learning)
-6. [Monitoring Parameters](#monitoring-parameters)
-7. [Authentication and Safety](#authentication-and-safety)
-8. [Application Modules](#application-modules)
-9. [Technology Stack](#technology-stack)
-10. [Repository Structure](#repository-structure)
-11. [Running Locally](#running-locally)
-12. [Deployment](#deployment)
-13. [Testing and Build Verification](#testing-and-build-verification)
-14. [Security and Configuration](#security-and-configuration)
-15. [Project Information](#project-information)
-16. [References](#references)
+1. Project Overview
+2. Key Features
+3. Research and Dataset
+4. System Architecture
+5. Hardware Components
+6. Raspberry Pi 3B Setup
+7. Raspberry Pi Terminal Configuration
+8. Network Connectivity and Multi-Adapter Support
+9. Machine Learning and Predictive Analytics
+10. Monitoring and Decision Support
+11. Safety and Control Logic
+12. Application Modules
+13. Technology Stack
+14. Repository Structure
+15. Local Development Setup
+16. Backend Configuration
+17. Frontend Configuration
+18. Deployment
+19. Testing and Verification
+20. Security Considerations
+21. Project Information
+22. References
 
 ---
 
-## Key Features
+## 1. Project Overview
 
-- Real-time equipment condition monitoring.
-- Vibration, temperature, and electrical-current telemetry.
-- Machine-learning-based anomaly detection.
-- Normal, Warning, and Critical equipment states.
-- Predictive maintenance and Remaining Useful Life (RUL) estimation.
-- Adaptive thresholding and anomaly analysis.
-- Interactive monitoring dashboard.
-- Alert history and equipment status tracking.
-- Equipment visualization and computer-vision integration.
-- Role-based authentication and authorization.
-- User management and profile settings.
-- IoT device registration and authenticated telemetry ingestion.
-- Multilingual interface support.
-- Hardware integration and software-based simulation.
+Industrial equipment can develop abnormal operating conditions due to excessive vibration, temperature variations, electrical irregularities, and changing operating conditions.
 
----
+IntelliWatch provides a monitoring and decision-support environment that:
 
-## Research and Literature Review
+- Collects equipment condition data from connected sensors.
+- Processes sensor readings for monitoring and analysis.
+- Detects abnormal operating conditions using machine learning.
+- Classifies equipment conditions into Normal, Warning, and Critical states.
+- Provides predictive maintenance insights.
+- Displays equipment status through a web-based dashboard.
+- Supports IoT-based sensor integration and remote monitoring.
 
-IntelliWatch is based on research in machine condition monitoring, vibration analysis, intelligent fault diagnosis, anomaly detection, and predictive maintenance.
+The platform combines a physical IoT prototype with an advanced software monitoring and analytics system.
 
-The project combines multi-sensor monitoring with machine-learning techniques to identify abnormal equipment behaviour and support maintenance decisions.
+## 2. Key Features
 
-### 1. Machine Condition Monitoring
+### Real-Time Monitoring
+- Vibration monitoring.
+- Temperature monitoring.
+- Electrical-current monitoring.
+- Live sensor-data visualization.
+- Equipment condition indicators.
 
-Machine condition monitoring involves observing operating parameters to identify deviations from normal equipment behaviour.
+### AI/ML-Based Analysis
+- XGBoost-based anomaly classification.
+- Isolation Forest anomaly detection.
+- Adaptive thresholding.
+- Incremental learning concepts.
+- Concept drift monitoring.
+- ONNX-based GRU model integration.
 
-IntelliWatch uses vibration, temperature, and electrical-current measurements to provide a multi-parameter view of equipment condition.
+### Predictive Maintenance
+- Remaining Useful Life (RUL) estimation.
+- Equipment health insights.
+- Predictive maintenance indicators.
+- Warning and critical condition identification.
 
-### 2. Vibration-Based Fault Diagnosis
+### Application Features
+- Dashboard and equipment overview.
+- Sensor monitoring.
+- Equipment Explorer.
+- Vision module.
+- Alert and history management.
+- User profile and settings.
+- Role-based administration.
+- Multilingual interface.
 
-Vibration analysis is an important technique for identifying mechanical abnormalities in rotating machinery.
+## 3. Research and Dataset
 
-Changes in vibration characteristics can indicate conditions such as:
+The project uses publicly available research data to support machine learning development and experimentation.
 
-- Bearing defects.
-- Rotor imbalance.
-- Shaft misalignment.
-- Abnormal mechanical vibration.
+**Research dataset:**
 
-The ADXL345 sensor provides vibration measurements for the prototype monitoring system.
+- Dataset: KAIST-related research dataset used in the project.
+- Dataset reference: https://data.mendeley.com/datasets/ztmf3m7h5x
+- Research DOI: https://doi.org/10.1016/j.dib.2023.109049
 
-### 3. Machine Learning for Anomaly Detection
+The dataset supports model development and experimentation. It should not be interpreted as a substitute for calibration and validation using the actual target equipment.
 
-Machine-learning methods can identify abnormal patterns in equipment measurements.
+## 4. System Architecture
 
-IntelliWatch combines supervised classification and unsupervised anomaly detection to evaluate equipment operating conditions.
-
-- XGBoost: Equipment condition classification.
-- Isolation Forest: Unusual-pattern detection.
-- Adaptive Thresholding: Operating-boundary evaluation.
-- Incremental Learning: Model adaptation.
-- Concept Drift Monitoring: Identification of changing data patterns.
-
-### 4. Predictive Maintenance and Prognostics
-
-Predictive maintenance aims to identify potential equipment degradation before failure occurs.
-
-IntelliWatch uses model-based analysis and Remaining Useful Life estimation to provide maintenance-oriented condition indicators.
-
-These outputs support maintenance decisions but are not guaranteed failure predictions.
-
-### 5. Adaptive Monitoring
-
-Equipment operating conditions can change with load, speed, environment, and usage.
-
-Adaptive thresholding and concept-drift monitoring are incorporated to support analysis under changing data distributions.
-
-### Research Dataset
-
-The project references the KAIST rotating-machine condition-monitoring dataset.
-
-| Attribute | Description |
-|---|---|
-| Dataset institution | Korea Advanced Institute of Science and Technology (KAIST) |
-| Research area | Rotating-machine condition monitoring |
-| Measurements | Vibration, acoustic signals, temperature, and motor current |
-| Operating conditions | Varying operating conditions |
-| Fault examples | Bearing faults, shaft misalignment, and rotor unbalance |
-| Application | Machine condition monitoring and fault diagnosis |
-
-**Dataset resources:**
-
-- Research publication: https://doi.org/10.1016/j.dib.2023.109049
-- Dataset: https://data.mendeley.com/datasets/ztmf3m7h5x
-
-The dataset provides research reference material for machine-condition analysis. Its use does not imply that every model output or configured threshold in IntelliWatch has been independently validated against industrial equipment.
-
-### Research-to-Implementation Mapping
-
-| Research concept | IntelliWatch implementation |
-|---|---|
-| Condition monitoring | Multi-sensor telemetry |
-| Fault classification | XGBoost |
-| Unsupervised anomaly detection | Isolation Forest |
-| Adaptive monitoring | Adaptive thresholding |
-| Model adaptation | Incremental learning |
-| Changing data patterns | Concept-drift monitoring |
-| Predictive maintenance | Remaining Useful Life estimation |
-| Optimized inference | ONNX Runtime |
-
-### Standards and Technical References
-
-The project considers relevant standards and technical references during its design.
-
-| Standard | Relevance |
-|---|---|
-| ISO 10816 series | Mechanical vibration evaluation |
-| ISO 13373-1 | Vibration condition-monitoring procedures |
-| ISO 13373-2 | Vibration data processing and analysis |
-| ISO 13373-3 | Vibration diagnostics |
-| ISO 13381-1:2025 | Prognostics guidelines and requirements |
-| IEC 60034-1 | Rotating electrical machine ratings and performance |
-| IEC 62443 series | Industrial automation and control-system cybersecurity |
-
-These references inform the research and design considerations. IntelliWatch is not certified as compliant with these standards. Configured thresholds are prototype boundaries and are not substitutes for equipment-specific engineering validation.
-
----
-
-## System Architecture
-
-IntelliWatch follows a layered architecture connecting physical sensors, edge processing, backend services, machine-learning models, database storage, and the frontend monitoring interface.
-
-### High-Level Architecture
+IntelliWatch follows a hardware-to-cloud monitoring architecture.
 
 ```text
-                  PHYSICAL / SIMULATED INPUTS
-                              |
-             +----------------+----------------+
-             |                |                |
-          ADXL345           DS18B20          ACS712
-         Vibration        Temperature        Current
-             |                |                |
-             +----------------+----------------+
-                              |
-                       SENSOR INTERFACES
-                              |
-                    RASPBERRY PI 3B
-                              |
-                     DATA ACQUISITION
-                              |
-                    TELEMETRY TRANSFER
-                              |
-                       HTTPS / REST API
-                              |
-                     FASTAPI BACKEND
-                              |
-             +----------------+----------------+
-             |                |                |
-        DATA PROCESSING   AUTHENTICATION    DATABASE
-             |                |                |
-             +----------------+----------------+
-                              |
-                    MACHINE LEARNING ENGINE
-                              |
-             +----------------+----------------+
-             |                |                |
-           XGBOOST       ISOLATION FOREST    RUL ENGINE
-             |                |                |
-             +----------------+----------------+
-                              |
-                   CONDITION CLASSIFICATION
-                              |
-                  NORMAL / WARNING / CRITICAL
-                              |
-                      DECISION SUPPORT
-                              |
-                    REACT FRONTEND
-                              |
-               DASHBOARD / ALERTS / HISTORY
++-------------------------------+
+|       Physical Equipment      |
++-------------------------------+
+                |
+                v
++-------------------------------+
+|       Sensor Layer            |
+|                               |
+| ADXL345  - Vibration          |
+| DS18B20  - Temperature        |
+| ACS712   - Current            |
+| ADS1115  - Analog Conversion  |
++-------------------------------+
+                |
+                v
++-------------------------------+
+|      Raspberry Pi 3B          |
+|                               |
+| Sensor Acquisition            |
+| Data Processing               |
+| Network Communication         |
++-------------------------------+
+                |
+                v
++-------------------------------+
+|       Secure Communication    |
+|                               |
+| Localhost / LAN / Wi-Fi       |
+| Ethernet / Cloud              |
++-------------------------------+
+                |
+                v
++-------------------------------+
+|       FastAPI Backend         |
+|                               |
+| API Services                  |
+| Authentication                |
+| Database                      |
+| ML Inference                  |
+| Decision Support              |
++-------------------------------+
+                |
+                v
++-------------------------------+
+|       React Frontend          |
+|                               |
+| Dashboard                     |
+| Sensor Monitoring             |
+| Equipment Explorer            |
+| Alerts and History            |
+| Administration                |
++-------------------------------+
 ```
 
-### Architecture Layers
+The Raspberry Pi is intended for sensor acquisition and communication. Computationally intensive ML inference remains on the backend, avoiding unnecessary heavy model installation on the Raspberry Pi.
 
-#### 1. Sensor and Hardware Layer
-
-This layer collects physical equipment measurements.
-
-- Raspberry Pi 3B acts as the edge-processing platform.
-- ADXL345 measures vibration.
-- DS18B20 measures temperature.
-- ACS712 measures electrical current.
-- ADS1115 provides analog-to-digital conversion for analog sensor signals.
-- Relay module provides a prototype actuation interface.
-- Software simulation supports testing without continuously connected hardware.
-
-#### 2. Data Acquisition Layer
-
-The data acquisition layer collects sensor readings and prepares telemetry for backend processing.
-
-Responsibilities include:
-
-- Reading sensor measurements.
-- Preparing structured telemetry.
-- Handling sensor input.
-- Transmitting readings to backend services.
-- Supporting physical and simulated data sources.
-
-#### 3. Backend Processing Layer
-
-FastAPI provides the REST API and coordinates the main application services.
-
-Responsibilities include:
-
-- Sensor-data ingestion.
-- Input validation.
-- Authentication and authorization.
-- Database operations.
-- Machine-learning inference.
-- Equipment status management.
-- Alert and history services.
-- User and device management.
-
-#### 4. Machine Learning Layer
-
-The ML layer evaluates equipment measurements and generates condition-monitoring insights.
-
-| Component | Responsibility |
-|---|---|
-| XGBoost | Normal, Warning, and Critical classification |
-| Isolation Forest | Unsupervised anomaly detection |
-| Adaptive Thresholding | Dynamic operating-boundary evaluation |
-| Incremental Learning | Model adaptation |
-| Concept Drift Monitoring | Identification of changing data distributions |
-| ONNX Runtime | Optimized model inference |
-| RUL Engine | Predictive maintenance estimates |
-
-#### 5. Database Layer
-
-The database layer stores application and equipment information.
-
-It supports:
-
-- User and authentication-related records.
-- Equipment and sensor information.
-- Monitoring history.
-- Operational data.
-- Application-related configuration.
-
-The project supports SQLite for local development and PostgreSQL-backed deployment.
-
-#### 6. Frontend Presentation Layer
-
-The React frontend presents monitoring results through an interactive interface.
-
-It provides:
-
-- Live sensor readings.
-- Equipment condition indicators.
-- Anomaly classifications.
-- Predictive maintenance information.
-- Alert history.
-- Equipment visualization.
-- User profiles and settings.
-- Administrative user management.
-
-#### 7. Decision-Support Layer
-
-The decision-support layer converts model outputs and configured operating boundaries into equipment condition states.
-
-The application provides:
-
-- Normal operating status.
-- Warning status.
-- Critical status.
-- Maintenance-oriented insights.
-- Authorized control and reset workflows.
-
-The prototype includes a shadow-only actuation interface. Physical GPIO actuation is disabled in the cloud deployment.
-
-### Data Flow
-
-1. Sensors or simulation sources generate equipment measurements.
-2. The Raspberry Pi or software input layer collects readings.
-3. Telemetry is transmitted to backend services.
-4. The backend validates and processes incoming data.
-5. Machine-learning models evaluate equipment conditions.
-6. The system generates anomaly classifications and predictive insights.
-7. Relevant information is stored and exposed through APIs.
-8. The frontend displays monitoring results and alerts.
-9. Authorized users review equipment conditions and maintenance information.
-
-### Deployment Architecture
-
-| Component | Technology | Deployment |
-|---|---|---|
-| Frontend | React + Vite | Vercel |
-| Backend | Python + FastAPI | Render |
-| Database | PostgreSQL | Hosted database |
-| Local database | SQLite | Local development |
-| ML inference | XGBoost / ONNX Runtime | Backend |
-| Hardware integration | Raspberry Pi 3B | Physical prototype |
-
----
-
-## Hardware Components
-
-The hardware prototype integrates the following components:
+## 5. Hardware Components
 
 | Component | Purpose |
 |---|---|
-| Raspberry Pi 3B | Edge processing and IoT integration |
+| Raspberry Pi 3B | IoT processing and sensor interface |
 | ADXL345 | Vibration measurement |
 | DS18B20 | Temperature measurement |
-| ACS712 30A | Electrical-current measurement |
+| ACS712 30A | Electrical-current sensing |
 | ADS1115 | Analog-to-digital conversion |
-| Relay Module | Prototype actuation interface |
-| Breadboard and jumper wires | Hardware connections |
+| Relay Module | Hardware switching interface |
+| Breadboard and Jumper Wires | Hardware connections |
+| Power Supply | Raspberry Pi and sensor power |
 
-The application also supports software-based simulation for monitoring and testing without requiring continuously connected physical hardware.
+### Sensor Responsibilities
 
----
+- **ADXL345:** Measures acceleration and vibration-related signals.
+- **DS18B20:** Measures temperature.
+- **ACS712:** Provides current-sensing output.
+- **ADS1115:** Provides analog-to-digital conversion for supported analog sensor signals.
+- **Relay:** Provides a hardware switching interface for the prototype.
 
-## Machine Learning
+Actual wiring, voltage levels, sensor calibration, and electrical isolation must be checked against the component datasheets before connecting hardware.
 
-IntelliWatch combines multiple machine-learning techniques to support equipment condition monitoring and predictive maintenance.
+## 6. Raspberry Pi 3B Setup
 
-### Algorithms and Methods
+The Raspberry Pi 3B acts as the local IoT acquisition and communication device.
 
-| Method | Purpose |
+### Initial Setup
+
+1. Install Raspberry Pi OS on the microSD card.
+2. Boot the Raspberry Pi.
+3. Connect it to the required network.
+4. Enable SSH if remote terminal access is required.
+5. Connect the sensor hardware using the verified wiring configuration.
+6. Verify the sensor interfaces before starting acquisition.
+7. Configure the device to communicate with the IntelliWatch backend using the project's supported communication implementation.
+
+### Verify the Raspberry Pi
+
+Run the following commands on the Raspberry Pi:
+
+```bash
+hostname
+hostname -I
+uname -m
+cat /etc/os-release
+python3 --version
+python3 -m pip --version
+```
+
+### Check System Resources
+
+```bash
+free -h
+df -h
+lscpu
+vcgencmd measure_temp
+```
+
+These commands help verify available memory, storage, CPU information, and device temperature.
+
+### Enable Required Interfaces
+
+For I2C:
+
+```bash
+sudo raspi-config
+```
+
+Navigate to:
+
+```text
+Interface Options
+    -> I2C
+    -> Enable
+```
+
+Verify I2C:
+
+```bash
+ls /dev/i2c*
+sudo i2cdetect -y 1
+```
+
+For the DS18B20 One-Wire interface, verify:
+
+```bash
+ls /sys/bus/w1/devices/
+```
+
+Verify GPIO devices:
+
+```bash
+ls /dev/gpiochip*
+```
+
+The detected devices depend on the connected hardware, enabled interfaces, drivers, and wiring.
+
+## 7. Raspberry Pi Terminal Configuration
+
+All Raspberry Pi-specific commands should be executed in the Raspberry Pi Terminal or an authenticated SSH session connected to the Raspberry Pi.
+
+### Step 1: Identify the Device
+
+```bash
+hostname
+hostname -I
+ip -br addr
+ip route
+```
+
+### Step 2: Verify Network Connectivity
+
+```bash
+ping -c 4 <router-ip-address>
+```
+
+Replace the placeholder with the actual gateway address shown by:
+
+```bash
+ip route
+```
+
+### Step 3: Connect from a Windows PC
+
+Open PowerShell:
+
+```powershell
+ssh <pi-username>@<raspberry-pi-ip>
+```
+
+Replace the placeholders with the configured Raspberry Pi username and current device IP address.
+
+### Step 4: Verify Python Environment
+
+```bash
+python3 --version
+python3 -m pip --version
+```
+
+Create an isolated environment for the Raspberry Pi acquisition software if required by the existing project:
+
+```bash
+python3 -m venv intelliwatch-venv
+source intelliwatch-venv/bin/activate
+```
+
+Do not install the complete backend ML dependency set on the Raspberry Pi by default. The intended architecture keeps computationally intensive ML inference on the backend.
+
+### Step 5: Access the Project
+
+If the project repository is required on the Raspberry Pi:
+
+```bash
+git clone https://github.com/LakshmiNarayana124/Miniproject5.git
+cd Miniproject5
+```
+
+Use the existing, verified sensor-acquisition entry point and configuration from the repository. Do not substitute an invented acquisition script or API endpoint.
+
+### Step 6: Verify Backend Availability
+
+```bash
+curl -i https://intelliwatch-backend.onrender.com/health
+```
+
+A successful health response confirms backend availability. It does not, by itself, confirm that physical sensor telemetry is being received.
+
+## 8. Network Connectivity and Multi-Adapter Support
+
+IntelliWatch is designed to support different development, hardware communication, and deployment environments.
+
+### Supported Network Environments
+
+| Network Type | Intended Usage |
 |---|---|
-| XGBoost | Normal, Warning, and Critical classification |
-| Isolation Forest | Unsupervised anomaly detection |
-| Adaptive Thresholding | Dynamic operating-boundary evaluation |
-| Incremental Learning | Model adaptation as new data becomes available |
-| Concept Drift Monitoring | Identification of changes in data patterns |
-| ONNX Runtime | Optimized model inference |
+| Localhost | Frontend and backend running on the same machine |
+| Wi-Fi | Wireless PC-to-device or local network communication |
+| Wi-Fi 3 | Additional wireless adapter when available |
+| Ethernet | Wired local network communication |
+| vEthernet (WSL) | Virtual networking for WSL development environments |
+| Raspberry Pi Wi-Fi | Wireless Raspberry Pi connectivity |
+| Raspberry Pi Ethernet | Wired Raspberry Pi connectivity |
+| Cloud / Internet | Remote frontend-to-backend communication |
 
-### Equipment Condition Classification
+### Localhost Configuration
 
-**Normal**
-- Operating measurements are within configured boundaries.
-- No significant abnormality is identified.
+Frontend:
 
-**Warning**
-- Measurements indicate a potentially abnormal condition.
-- Equipment may require further investigation.
+```text
+http://localhost:5173
+```
 
-**Critical**
-- Measurements indicate a severe condition.
-- Maintenance attention is required.
+Backend:
 
-### Remaining Useful Life (RUL)
+```text
+http://localhost:8000
+```
 
-The predictive maintenance module provides estimated equipment condition categories:
+Frontend API configuration:
 
-| Category | Configured interpretation |
+```env
+VITE_API_URL=http://localhost:8000
+```
+
+### LAN Configuration
+
+For devices on the same local network, use the actual reachable IP address of the computer hosting the backend.
+
+Example:
+
+```text
+Frontend: https://<host-lan-ip>:5173
+Backend:  https://<host-lan-ip>:8000
+```
+
+Configure the frontend API URL to match the actual backend address and protocol.
+
+### Raspberry Pi Network Connectivity
+
+The Raspberry Pi can connect through:
+
+- Wi-Fi.
+- Ethernet.
+
+The connection method should be selected based on network availability and reliability.
+
+### Multi-Adapter Considerations
+
+A computer may have several network adapters simultaneously:
+
+- Wi-Fi.
+- Additional Wi-Fi adapters.
+- Ethernet.
+- vEthernet (WSL).
+- Other virtual network interfaces.
+
+The presence of an adapter does not prove that it can communicate with the Raspberry Pi or backend.
+
+For every intended connection, verify:
+
+1. The adapter is enabled and connected.
+2. The correct network interface and IP address are identified.
+3. The Raspberry Pi and host have a reachable network path.
+4. Required firewall rules permit the connection.
+5. The backend endpoint is reachable.
+6. Actual authenticated application communication succeeds.
+
+Avoid hardcoding a Raspberry Pi IP address because DHCP assignments can change. Use a stable device identity and secure configuration.
+
+## 9. Machine Learning and Predictive Analytics
+
+IntelliWatch combines multiple machine learning approaches for condition monitoring.
+
+### XGBoost Classification
+
+Classifies operating conditions into:
+
+- Normal
+- Warning
+- Critical
+
+### Isolation Forest
+
+Provides an anomaly-detection approach for identifying unusual sensor patterns.
+
+### Adaptive Thresholding
+
+Supports adaptive monitoring boundaries based on the configured monitoring logic.
+
+### Incremental Learning
+
+Supports model updates using additional data where the implemented training workflow permits.
+
+### Concept Drift
+
+Supports monitoring for changes in the underlying data distribution.
+
+### ONNX GRU
+
+The project includes ONNX-based GRU integration for sequence-oriented analysis.
+
+### Remaining Useful Life
+
+The application uses the following RUL status categories:
+
+| Status | Project Indicator |
 |---|---|
-| Stable | No immediate RUL warning |
-| Warning | Estimated RUL below 72 hours |
-| Soon | Estimated RUL below 24 hours |
-| Imminent | Estimated RUL below 4 hours |
+| Stable | Normal predicted condition |
+| Warning | Less than 72 hours |
+| Soon | Less than 24 hours |
+| Imminent | Less than 4 hours |
 
-RUL values are model-based estimates and should not be interpreted as guaranteed failure times.
+These are project-level prediction categories and should not be treated as guaranteed equipment failure times.
 
-### Model Runtime
+## 10. Monitoring and Decision Support
 
-ONNX Runtime is used for supported model inference workflows. The system also includes anomaly detection and model-monitoring components to support analysis of changing operating conditions.
+### Sensor Monitoring
 
----
+The platform provides monitoring for:
 
-## Monitoring Parameters
+- Vibration.
+- Temperature.
+- Electrical current.
 
-The platform monitors three primary operating parameters.
+### Configured Project Thresholds
 
-| Parameter | Sensor | Configured Reference |
-|---|---|---:|
-| Vibration | ADXL345 | 4.5 mm/s |
-| Temperature | DS18B20 | 80 °C |
-| Current | ACS712 | 16.5 A |
+| Parameter | Project Threshold |
+|---|---:|
+| Vibration | 4.5 mm/s |
+| Temperature | 80°C |
+| Current | 16.5 A |
 
-These are configured prototype and simulation boundaries, not universal industrial limits or certified equipment-protection settings.
+The temperature and current values are project-configured simulation and monitoring boundaries. They are not universal industrial safety limits or verified operating limits for every motor.
 
-Actual thresholds require equipment-specific calibration, operating-condition analysis, and engineering validation.
+### Calibration
 
----
+The application may display a calibration state while collecting the required initial readings.
 
-## Authentication and Safety
+The current project calibration indicator uses 12 readings before transitioning from the initial calibration state.
 
-IntelliWatch includes role-based access control and equipment decision-support logic.
+## 11. Safety and Control Logic
 
-### User Roles
+IntelliWatch includes a decision-support and safety-oriented control architecture.
+
+### Operating States
+
+| Condition | Decision State |
+|---|---|
+| Normal | RUN |
+| Warning | DE_RATE |
+| Critical | SHUTDOWN |
+
+### Safety Features
+
+- Role-based access to control operations.
+- Critical-state latching.
+- Authorized reset workflow.
+- Shadow-only hardware integration mode.
+- Physical GPIO actuation disabled in shadow-only mode.
+
+### Authorized Roles
 
 - ADMIN
 - OPERATOR
 - MAINTENANCE_ENGINEER
 
-### Safety-Oriented Features
+The prototype demonstrates monitoring and decision-support behavior. It is not a certified industrial safety controller or a replacement for independent emergency-stop and protection systems.
 
-- Role-restricted equipment operations.
-- Authenticated API access.
-- Critical-state monitoring.
-- Authorized reset workflow.
-- Shadow-only physical actuation integration.
-- Physical GPIO actuation disabled in the cloud deployment.
-
-The platform provides monitoring and decision support. It must not replace certified industrial protection systems or independently validated safety controls.
-
----
-
-## Application Modules
-
-The frontend includes the following application areas:
+## 12. Application Modules
 
 | Module | Purpose |
 |---|---|
-| Home Dashboard | Equipment overview and monitoring |
-| Sensor Monitoring | Sensor telemetry and operating parameters |
-| ML Explorer | Machine-learning exploration and analysis |
-| Equipment Vision | Equipment visualization and computer-vision features |
-| History | Historical readings and monitoring records |
-| Alerts | Equipment condition notifications |
-| About | Project information |
+| Dashboard | Overall equipment condition and system overview |
+| Sensors | Sensor monitoring and live readings |
+| Equipment Explorer | Equipment analysis and ML insights |
+| Vision | Vision-related monitoring functionality |
+| History | Historical monitoring information |
 | Profile | User profile management |
 | Settings | Application preferences |
-| Admin User Management | Administrative user operations |
+| User Management | Administrative user management |
+| Chatbot | Application assistance interface |
+| About | Project information |
 
-### Multilingual Support
-
-The application includes interface translations for:
+The application also includes multilingual interface support for:
 
 - English
 - Hindi
@@ -482,277 +546,315 @@ The application includes interface translations for:
 - Tamil
 - Telugu
 
----
+## 13. Technology Stack
 
-## Technology Stack
+### Frontend
 
-| Category | Technologies |
-|---|---|
-| Frontend | React, Vite, JavaScript, CSS |
-| Backend | Python, FastAPI |
-| Database | SQLite, PostgreSQL |
-| Machine Learning | XGBoost, Scikit-learn |
-| Model Runtime | ONNX Runtime |
-| IoT | Raspberry Pi, ADXL345, DS18B20, ACS712, ADS1115 |
-| Visualization | Three.js |
-| Authentication | Firebase Authentication and backend authorization |
-| Frontend Hosting | Vercel |
-| Backend Hosting | Render |
-| Version Control | Git and GitHub |
+- React
+- Vite
+- JavaScript
+- CSS
+- Three.js
 
----
+### Backend
 
-## Repository Structure
+- Python
+- FastAPI
+- Pydantic
+- Uvicorn
+
+### Machine Learning
+
+- XGBoost
+- Scikit-learn
+- NumPy
+- Pandas
+- ONNX Runtime
+- GRU-based sequence model integration
+
+### Database and Authentication
+
+- SQLite local database support
+- PostgreSQL support
+- Firebase Authentication integration
+
+### Hardware and IoT
+
+- Raspberry Pi 3B
+- ADXL345
+- DS18B20
+- ACS712
+- ADS1115
+- Relay module
+
+### Deployment
+
+- Vercel — Frontend
+- Render — Backend
+- GitHub — Source control
+
+## 14. Repository Structure
 
 ```text
 Miniproject5/
 │
 ├── Backend/
-│   ├── server.py
-│   ├── database.py
-│   ├── requirements.txt
+│   ├── main application and API services
+│   ├── database/
 │   ├── models/
-│   ├── routes/
-│   ├── services/
-│   └── ...
+│   ├── authentication/
+│   ├── monitoring/
+│   └── ML-related modules
 │
 ├── frontend/
-│   ├── public/
 │   ├── src/
 │   │   ├── components/
 │   │   ├── assets/
-│   │   └── ...
-│   ├── package.json
-│   └── vite.config.js
+│   │   ├── App.jsx
+│   │   └── application modules
+│   ├── public/
+│   └── package.json
 │
 ├── README.md
-└── .gitignore
+└── project configuration files
 ```
 
----
+The repository may contain additional files and modules as development progresses.
 
-## Running Locally
+## 15. Local Development Setup
 
 ### Prerequisites
 
-- Python 3.11
-- Node.js and npm
 - Git
-- PostgreSQL, if using PostgreSQL-backed development
+- Node.js and npm
+- Python
+- A supported browser
+- Required environment configuration
 
-### 1. Clone the Repository
+### Clone the Repository
 
 ```bash
 git clone https://github.com/LakshmiNarayana124/Miniproject5.git
 cd Miniproject5
 ```
 
-### 2. Configure the Backend
+### Backend Setup
+
+Open a terminal:
 
 ```bash
 cd Backend
 python -m venv venv
 ```
 
-Activate the virtual environment.
-
-**Windows PowerShell:**
+Activate the environment on Windows PowerShell:
 
 ```powershell
 .\venv\Scripts\Activate.ps1
 ```
 
-**Linux / Ubuntu:**
+Install the dependencies specified by the project's backend requirements file:
 
-```bash
-source venv/bin/activate
-```
-
-Install dependencies:
-
-```bash
+```powershell
 pip install -r requirements.txt
 ```
 
-Configure the required backend environment variables:
-
-```env
-DATABASE_URL=<your-postgresql-connection-string>
-INTELLIWATCH_SECRET_KEY=<your-generated-secret>
-FIREBASE_PROJECT_ID=intelliwatch-production
-INTELLIWATCH_CORS_ORIGINS=<your-frontend-origin>
-```
-
-Start the backend:
-
-```bash
-uvicorn server:app --reload --port 8000
-```
-
-Backend API:
+Start the backend using the repository's configured application entry point. The local API is expected at:
 
 ```text
 http://localhost:8000
 ```
 
-API documentation:
+### Frontend Setup
 
-```text
-http://localhost:8000/docs
-```
-
-### 3. Configure the Frontend
-
-Open a second terminal:
+Open another terminal:
 
 ```bash
 cd frontend
 npm install
 ```
 
-Create a frontend environment file named `.env.local`:
+Configure the frontend API URL:
 
 ```env
 VITE_API_URL=http://localhost:8000
 ```
 
-Start the frontend:
+Start the development server:
 
 ```bash
 npm run dev
 ```
 
-Frontend development URL:
+The local frontend is expected at:
 
 ```text
 http://localhost:5173
 ```
 
-### 4. Production API Configuration
+Use the actual configured HTTPS development setup when working with local certificates.
 
-For a deployed frontend, configure the Vite environment variable to use the hosted backend:
+## 16. Backend Configuration
+
+The backend provides API services for:
+
+- Authentication.
+- Sensor data processing.
+- Equipment monitoring.
+- ML inference.
+- Alerts and decision support.
+- Database operations.
+- Administrative functionality.
+
+### Environment Variables
+
+Configure the environment variables required by the existing backend configuration.
+
+Examples of configuration names include:
+
+```env
+DATABASE_URL=
+FIREBASE_PROJECT_ID=
+```
+
+Additional authentication, security, database, and service configuration values may be required.
+
+Do not commit credentials, private keys, service-account files, or production secrets to GitHub.
+
+## 17. Frontend Configuration
+
+The frontend communicates with the backend through its configured API base URL.
+
+Example:
 
 ```env
 VITE_API_URL=https://intelliwatch-backend.onrender.com
 ```
 
-Configure this value in the appropriate Vercel deployment environment.
+For local development:
 
-Preview and Production deployments can use separate environment-variable configurations.
+```env
+VITE_API_URL=http://localhost:8000
+```
 
-Never commit credentials, private keys, database connection strings, or production secrets to GitHub.
+Use the appropriate configuration for the target environment and ensure the backend permits the intended frontend origin.
 
----
-
-## Deployment
+## 18. Deployment
 
 ### Frontend — Vercel
 
-| Setting | Configuration |
-|---|---|
-| Project | miniproject5 |
-| Framework | Vite |
-| Root directory | frontend |
-| Build command | npm run build |
-| Output directory | dist |
-| Deployment environment | Preview |
+**Latest verified Production deployment:**
 
-The frontend is deployed through Vercel using the `frontend` directory as its project root.
+https://miniproject5-csw2jhxia-n0t7h1in-g.vercel.app/
+
+**Branch alias:**
+
+https://miniproject5-git-deploy-intelliwatch-dec-2026-n0t7h1in-g.vercel.app/
 
 ### Backend — Render
 
-| Setting | Configuration |
-|---|---|
-| Service | intelliwatch-backend |
-| Runtime | Python / FastAPI |
-| Health endpoint | /health |
-| API documentation | /docs |
+**Backend service:**
 
-The backend exposes REST API endpoints for frontend communication, authentication, sensor-data processing, and monitoring services.
+https://intelliwatch-backend.onrender.com/
 
-### Deployment Configuration
+**Health endpoint:**
 
-The frontend communicates with the backend through the configured `VITE_API_URL` environment variable.
+https://intelliwatch-backend.onrender.com/health
 
-Backend CORS configuration must include the intended frontend origins.
+**API documentation:**
 
----
+https://intelliwatch-backend.onrender.com/docs
 
-## Testing and Build Verification
+### Source Repository
 
-### Frontend Build
+https://github.com/LakshmiNarayana124/Miniproject5
 
-```bash
-cd frontend
-npm install
-npm run build
-```
+### Deployment Branch
 
-### Backend Dependencies
+https://github.com/LakshmiNarayana124/Miniproject5/tree/deploy/intelliwatch-dec-2026
 
-```bash
-cd Backend
-pip install -r requirements.txt
-```
+The Vercel frontend and Render backend are deployed independently. A successful frontend deployment does not automatically confirm that the backend has completed its deployment or that frontend-to-backend communication is functioning.
 
-### Backend Tests
+## 19. Testing and Verification
 
-Run the project's test suite using its configured test environment:
+Recommended verification areas:
 
-```bash
-pytest
-```
+### Frontend
 
-Testing should be performed with the appropriate local database configuration and without modifying production data.
+- Application loads successfully.
+- Navigation works.
+- Dashboard components render.
+- Sensor and equipment pages load.
+- Profile and settings pages work.
+- Authentication flows work.
 
----
+### Backend
 
-## Security and Configuration
+- Health endpoint responds.
+- API documentation loads.
+- Database initialization succeeds.
+- Authentication endpoints respond as expected.
+- Sensor and monitoring APIs behave correctly.
 
-- Keep environment files and credentials out of version control.
-- Do not commit private certificates or private keys.
-- Do not commit local databases, temporary backups, or generated model artifacts unless explicitly required.
-- Configure CORS to allow only intended frontend origins.
-- Use HTTPS for deployed application communication.
-- Keep authentication and authorization checks enabled for protected backend operations.
-- Protect database connection strings and API secrets.
-- Validate incoming telemetry before processing.
-- Restrict sensitive equipment operations to authorized roles.
+### Hardware
 
----
+- Raspberry Pi boots successfully.
+- Sensor interfaces are detected.
+- Sensor readings are available.
+- Network communication is established.
+- Backend telemetry reception is verified.
 
-## Project Information
+### Integration
 
-| Attribute | Details |
-|---|---|
-| Project Name | IntelliWatch |
-| Project Type | Academic Mini Project / Hardware-Software Prototype |
-| Domain | Artificial Intelligence, Machine Learning, IoT, Predictive Maintenance |
-| Hardware Platform | Raspberry Pi 3B |
-| Frontend | React + Vite |
-| Backend | Python + FastAPI |
-| ML Frameworks | XGBoost, Scikit-learn |
-| Model Runtime | ONNX Runtime |
-| Frontend Hosting | Vercel |
-| Backend Hosting | Render |
-| Source Repository | https://github.com/LakshmiNarayana124/Miniproject5 |
+- Frontend connects to the configured backend.
+- Authentication works across the deployed environment.
+- Sensor data reaches the intended backend service.
+- Monitoring and alert workflows operate correctly.
 
----
+A successful HTTP response alone does not establish complete hardware-to-cloud integration.
 
-## References
+## 20. Security Considerations
 
-1. KAIST rotating-machine condition-monitoring dataset research publication: https://doi.org/10.1016/j.dib.2023.109049
-2. KAIST dataset repository: https://data.mendeley.com/datasets/ztmf3m7h5x
-3. ISO 10816 series — Mechanical vibration evaluation.
-4. ISO 13373 series — Condition monitoring and diagnostics of machines.
-5. ISO 13381-1:2025 — Condition monitoring and diagnostics of machines: Prognostics.
-6. IEC 60034-1 — Rotating electrical machines: Rating and performance.
-7. IEC 62443 series — Industrial communication networks and cybersecurity.
+- Keep production secrets outside source control.
+- Use secure communication for remote connections.
+- Restrict administrative and maintenance operations by role.
+- Validate incoming sensor data.
+- Protect authentication and API endpoints.
+- Configure allowed frontend origins appropriately.
+- Avoid exposing Raspberry Pi credentials.
+- Use authorized SSH access.
+- Verify hardware actuation permissions before enabling physical control.
 
-The standards are listed as technical references for project design and research. Their inclusion does not represent formal certification or verified compliance.
+## 21. Project Information
+
+**Project Name:** IntelliWatch
+
+**Project Category:** AI/ML, IoT, Predictive Maintenance
+
+**Project Type:** Academic Hardware-Software Prototype
+
+**Primary Objective:** Real-time equipment condition monitoring and anomaly-based decision support.
+
+**Hardware Platform:** Raspberry Pi 3B
+
+**Frontend Deployment:** Vercel
+
+**Backend Deployment:** Render
+
+**Source Repository:** https://github.com/LakshmiNarayana124/Miniproject5
+
+## 22. References
+
+1. ISO 10816-3 — Mechanical vibration evaluation of machine vibration.
+2. ISO 13373-1 — Condition monitoring and diagnostics of machines.
+3. ISO 13381-1 — Condition monitoring and diagnostics of machines — Prognostics.
+4. IEC 60034-1 — Rotating electrical machines.
+5. IEC 62443 — Industrial communication networks and security.
+6. Research dataset: https://data.mendeley.com/datasets/ztmf3m7h5x
+7. Research DOI: https://doi.org/10.1016/j.dib.2023.109049
 
 ---
 
 ## License
 
-This repository is intended for academic and educational project development. Add a formal license file if the project is to be distributed under specific open-source terms.
+This project is developed for academic and prototype demonstration purposes. Refer to the repository for applicable licensing and usage information.
