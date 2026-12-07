@@ -1435,7 +1435,7 @@ export default function UserManagement({
                                 >
                                   {u.role === 'ADMIN'
                                     ? '\u2B07 Demote'
-                                    : '\uD83D\uDEE1 Promote'}
+                                    : <><img className="um-action-icon" src="/icons/ui/employee.png" alt="" /> Promote</>}
                                 </button>
                               )}
 
@@ -1471,7 +1471,7 @@ export default function UserManagement({
                                     disabled={isLoading}
                                     title={t('um_delete', lang)}
                                   >
-                                    &#x1F5D1; Delete
+                                    <img className="um-action-icon" src="/icons/ui/bin.png" alt="" /> Delete
                                   </button>
                                 )
                               )}
