@@ -13,7 +13,7 @@ IntelliWatch is developed as an academic hardware-software prototype demonstrati
 
 | Component | URL |
 |---|---|
-| **Latest Vercel Production Deployment** | https://miniproject5-csw2jhxia-n0t7h1in-g.vercel.app/ |
+| **Latest Vercel Production Deployment** | https://miniproject5-7a0rwa9we-n0t7h1in-g.vercel.app/ |
 | **Vercel Branch Alias** | https://miniproject5-git-deploy-intelliwatch-dec-2026-n0t7h1in-g.vercel.app/ |
 | **Backend API (Render)** | https://intelliwatch-backend.onrender.com/ |
 | **Backend Health Check** | https://intelliwatch-backend.onrender.com/health |
@@ -128,7 +128,7 @@ IntelliWatch follows a hardware-to-cloud monitoring architecture.
 |                               |
 | ADXL345  - Vibration          |
 | DS18B20  - Temperature        |
-| ACS712   - Current            |
+| ACS712  - Current             |
 | ADS1115  - Analog Conversion  |
 +-------------------------------+
                 |
@@ -745,7 +745,7 @@ Use the appropriate configuration for the target environment and ensure the back
 
 **Latest verified Production deployment:**
 
-https://miniproject5-csw2jhxia-n0t7h1in-g.vercel.app/
+https://miniproject5-7a0rwa9we-n0t7h1in-g.vercel.app/
 
 **Branch alias:**
 
