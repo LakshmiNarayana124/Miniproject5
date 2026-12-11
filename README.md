@@ -13,8 +13,9 @@ IntelliWatch is developed as an academic hardware-software prototype demonstrati
 
 | Component | URL |
 |---|---|
-| **Latest Vercel Production Deployment** | https://miniproject5-7a0rwa9we-n0t7h1in-g.vercel.app/ |
+| **Latest Vercel Production Deployment** | https://miniproject5-nt41n1fun-n0t7h1in-g.vercel.app/ |
 | **Vercel Branch Alias** | https://miniproject5-git-deploy-intelliwatch-dec-2026-n0t7h1in-g.vercel.app/ |
+| **Production URL** | https://miniproject5.vercel.app/ |
 | **Backend API (Render)** | https://intelliwatch-backend.onrender.com/ |
 | **Backend Health Check** | https://intelliwatch-backend.onrender.com/health |
 | **API Documentation** | https://intelliwatch-backend.onrender.com/docs |
@@ -370,13 +371,13 @@ http://localhost:5173
 Backend:
 
 ```text
-http://localhost:8000
+http://localhost:8001
 ```
 
 Frontend API configuration:
 
 ```env
-VITE_API_URL=http://localhost:8000
+VITE_API_URL=http://localhost:8001
 ```
 
 ### LAN Configuration
@@ -387,7 +388,7 @@ Example:
 
 ```text
 Frontend: https://<host-lan-ip>:5173
-Backend:  https://<host-lan-ip>:8000
+Backend:  https://<host-lan-ip>:8001
 ```
 
 Configure the frontend API URL to match the actual backend address and protocol.
@@ -662,7 +663,7 @@ pip install -r requirements.txt
 Start the backend using the repository's configured application entry point. The local API is expected at:
 
 ```text
-http://localhost:8000
+http://localhost:8001
 ```
 
 ### Frontend Setup
@@ -677,7 +678,7 @@ npm install
 Configure the frontend API URL:
 
 ```env
-VITE_API_URL=http://localhost:8000
+VITE_API_URL=http://localhost:8001
 ```
 
 Start the development server:
@@ -734,7 +735,7 @@ VITE_API_URL=https://intelliwatch-backend.onrender.com
 For local development:
 
 ```env
-VITE_API_URL=http://localhost:8000
+VITE_API_URL=http://localhost:8001
 ```
 
 Use the appropriate configuration for the target environment and ensure the backend permits the intended frontend origin.
@@ -745,7 +746,11 @@ Use the appropriate configuration for the target environment and ensure the back
 
 **Latest verified Production deployment:**
 
-https://miniproject5-7a0rwa9we-n0t7h1in-g.vercel.app/
+https://miniproject5-nt41n1fun-n0t7h1in-g.vercel.app/
+
+**Production URL:**
+
+https://miniproject5.vercel.app/
 
 **Branch alias:**
 
