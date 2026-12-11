@@ -2201,3 +2201,194 @@
   object-fit: contain;
   pointer-events: none;
 }
+
+/* IntelliWatch fluid responsive layout patch */
+
+.navbar {
+  padding-left: clamp(12px, 1.7vw, 28px);
+  padding-right: clamp(12px, 1.7vw, 28px);
+  column-gap: clamp(6px, 0.7vw, 12px);
+}
+
+.logo-text {
+  font-size: clamp(15px, 1vw, 18px);
+}
+
+.nav-links {
+  min-width: 0;
+  gap: clamp(2px, 0.3vw, 6px);
+}
+
+.nav-link {
+  font-size: clamp(12px, 0.88vw, 14px);
+  padding: clamp(5px, 0.45vw, 8px) clamp(7px, 0.65vw, 12px);
+  line-height: 1.2;
+}
+
+.navbar-right {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: clamp(5px, 0.55vw, 9px);
+}
+
+.main {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: clamp(16px, 2vw, 30px) clamp(12px, 2vw, 32px);
+  gap: clamp(16px, 2vw, 28px);
+}
+
+.main > *,
+.sensors-grid > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (min-width: 821px) and (max-width: 1600px) {
+  .navbar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .nav-links {
+    order: 3;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .navbar-right {
+    order: 2;
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 820px) {
+  .navbar {
+    padding: 10px clamp(12px, 3vw, 20px);
+  }
+
+  .nav-links {
+    display: none;
+  }
+
+  .nav-links.nav-links-open {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    position: absolute;
+    top: 56px;
+    left: 0;
+    right: 0;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 16px;
+    background: var(--bg-card);
+    border-bottom: 1px solid var(--border);
+    z-index: 999;
+  }
+
+  .nav-links.nav-links-open .nav-link {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 38px;
+  }
+
+  .navbar-right {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: flex-end;
+    margin-left: 0;
+  }
+
+  .main {
+    padding: 16px clamp(12px, 3vw, 22px);
+  }
+}
+
+@media (max-width: 480px) {
+  .navbar {
+    padding: 10px 12px;
+  }
+
+  .navbar-right {
+    justify-content: flex-start;
+  }
+
+  .main {
+    padding: 14px 12px;
+    gap: 16px;
+  }
+
+  .sensors-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+
+@supports (padding: max(0px)) {
+  @media (max-width: 820px) {
+    .navbar {
+      padding-left: max(12px, env(safe-area-inset-left));
+      padding-right: max(12px, env(safe-area-inset-right));
+    }
+
+    .main {
+      padding-left: max(12px, env(safe-area-inset-left));
+      padding-right: max(12px, env(safe-area-inset-right));
+      padding-bottom: max(16px, env(safe-area-inset-bottom));
+    }
+  }
+}
+
+.alert-header-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.alert-header-right button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .alert-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .alert-header-right {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+
+/* ==========================================================
+   RESPONSIVE NAVBAR STABILITY PATCH
+   ========================================================== */
+
+@media (max-width: 820px) {
+  .navbar {
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    align-self: stretch;
+    box-sizing: border-box;
+  }
+
+  .nav-links.nav-links-open {
+    top: 100%;
+    left: 0;
+    right: 0;
+    width: 100%;
+    box-sizing: border-box;
+    z-index: 1001;
+  }
+}

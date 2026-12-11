@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import userManagementIcon from '../assets/user-management.png'
 import addUserIcon from '../assets/add-user.png'
 import invitationIcon from '../assets/invitation.png'
+import addIcon from '../assets/add.png'
 import { t } from '../i18n'
 import useLang from '../useLang'
 import './UserManagement.css'
@@ -290,7 +291,7 @@ function AdminInvitePanel({ token }) {
             >
               {generating
                 ? <span className="um-spinner" />
-                : '&#x2795; Generate Admin Invite Token'}
+                : <><img src={addIcon} alt="" style={{ width: 16, height: 16, objectFit: 'contain', verticalAlign: 'middle', marginRight: 6 }} />Generate Admin Invite Token</>}
             </button>
 
             {pendingList.length > 0 && (

@@ -778,6 +778,18 @@ export default function App() {
       // Theme remains usable if browser storage is unavailable.
     }
   }, [isLightMode])
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.toggle('light', isLightMode)
+    root.style.colorScheme = isLightMode ? 'light' : 'dark'
+
+    const themeColor = isLightMode ? '#eef1f5' : '#0d0f14'
+    const themeMeta = document.querySelector('meta[name="theme-color"]')
+
+    if (themeMeta) {
+      themeMeta.setAttribute('content', themeColor)
+    }
+  }, [isLightMode])
   const [clearTime, setClearTime] = useState(null)
 
   const [alertsByKey, setAlertsByKey] = useState(

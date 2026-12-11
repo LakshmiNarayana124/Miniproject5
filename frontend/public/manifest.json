@@ -4,8 +4,8 @@
   "description": "Real-Time Industrial Condition Monitoring and Anomaly Detection",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0d0f14",
-  "theme_color": "#0d0f14",
+  "background_color": "#eef1f5",
+  "theme_color": "#eef1f5",
   "orientation": "any",
   "icons": [
     {

@@ -633,3 +633,60 @@
   vertical-align: -4px;
   margin-right: 4px;
 }
+
+/* IntelliWatch adaptive admin layout patch */
+
+.um-page {
+  width: 100%;
+  max-width: 1440px;
+  box-sizing: border-box;
+  padding: clamp(16px, 2.2vw, 32px);
+}
+
+.um-page-header,
+.um-stats-row,
+.um-group {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.um-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.um-table {
+  min-width: 720px;
+}
+
+@media (max-width: 820px) {
+  .um-page {
+    padding: clamp(14px, 3vw, 22px);
+  }
+
+  .um-page-header {
+    gap: 12px;
+  }
+
+  .um-stats-row {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .um-page {
+    padding: 14px 12px;
+  }
+
+  .um-page-title {
+    font-size: clamp(20px, 6vw, 25px);
+    overflow-wrap: anywhere;
+  }
+
+  .um-stat-card {
+    min-width: 0;
+    flex: 1 1 42%;
+  }
+}

@@ -123,6 +123,57 @@ export default function AlertLog({
   const lang = propLang || hookLang
   const [dismissedAlertIds, setDismissedAlertIds] = useState(() => new Set())
   const visibleAlerts = alerts.filter(alert => !dismissedAlertIds.has(String(alert.id)))
+  function handleExportCSV() {
+    if (visibleAlerts.length === 0) return
+
+    const headers = [
+      'Time',
+      'Sensor',
+      'Reading',
+      'Status',
+      'Source',
+      'Message',
+    ]
+
+    const rows = visibleAlerts.map(alert => [
+      alert.time ?? '',
+      alert.label || alert.sensor || '',
+      alert.value !== undefined
+        ? `${alert.value} ${alert.unit ?? ''}`.trim()
+        : '',
+      alert.status ?? '',
+      alert.source ?? '',
+      alert.message ?? '',
+    ])
+
+    const csvCell = value =>
+      '"' + String(value ?? '').replace(/"/g, '""') + '"'
+
+    const csv = [
+      headers,
+      ...rows,
+    ].map(row => row.map(csvCell).join(',')).join('\r\n')
+
+    const blob = new Blob(
+      ['\uFEFF', csv],
+      { type: 'text/csv;charset=utf-8;' }
+    )
+
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+
+    link.href = url
+    link.download =
+      'intelliwatch-alerts-' +
+      new Date().toISOString().replace(/[:.]/g, '-') +
+      '.csv'
+
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  }
+
 
 
   // ==================================================
@@ -239,21 +290,26 @@ export default function AlertLog({
             </span>
           )}
 
-          {visibleAlerts.length > 0 && (
-            <button
-              className="clear-btn"
-              onClick={onClear}
-              type="button"
-            >
-              {t('alert_clear', lang)}
-            </button>
-          )}
+          <button
+            className="clear-btn alert-export-btn"
+            onClick={handleExportCSV}
+            type="button"
+            disabled={visibleAlerts.length === 0}
+            title="Export visible alerts as CSV"
+          >
+            Export CSV
+          </button>
 
-          {alerts.some(a =>
-            a.status === 'warning' || a.status === 'critical'
-          ) && (
-            <ServiceReport alerts={alerts} />
-          )}
+          <button
+            className="clear-btn"
+            onClick={onClear}
+            type="button"
+            disabled={visibleAlerts.length === 0}
+          >
+            {t('alert_clear', lang)}
+          </button>
+
+          <ServiceReport alerts={alerts} />
         </div>
       </div>
 
