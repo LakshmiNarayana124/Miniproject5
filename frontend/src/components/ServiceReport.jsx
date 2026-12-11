@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import useLang from '../useLang'
+import downloadIcon from '../assets/download.png'
 
 // ---- IntelliWatch logo for printable report ----
 // Uses the official PNG. In the printed/PDF report we embed it via window.location.origin.
@@ -447,7 +448,7 @@ export default function ServiceReport({ alerts = [] }) {
             Print / PDF Preview
           </button>
           <button type="button" style={linkBtnStyle} onClick={handlePDFDownload}>
-            {'\u2B07\uFE0F'} Download PDF
+            <img src={downloadIcon} alt="" aria-hidden="true" style={{ width:18, height:18, objectFit:"contain", display:"inline-block" }} /> Download PDF
           </button>
           <button type="button" style={linkBtnStyle} onClick={handleWordDownload}>
             Download Word (.doc)
