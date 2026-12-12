@@ -19,6 +19,7 @@ Simulation and Offline Demo remain separate frontend environments.
 
 import asyncio
 import json
+import logging
 import os
 import random as _random
 import threading
@@ -66,6 +67,8 @@ from equipment_detection_service import (
     MAX_FRAME_SIZE,
 )
 
+
+logger = logging.getLogger("intelliwatch.server")
 
 # ============================================================
 # APPLICATION
@@ -836,7 +839,34 @@ async def analyse_equipment(
             detail=str(exc),
         ) from exc
 
-    except RuntimeError:
+    except RuntimeError as exc:
+        provider_status = None
+        cause_type = "none"
+        current = exc
+        seen = set()
+
+        while current is not None and id(current) not in seen:
+            seen.add(id(current))
+            current = current.__cause__ or current.__context__
+
+            if current is None:
+                break
+
+            cause_type = type(current).__name__
+            status_code = getattr(current, "code", None)
+
+            if isinstance(status_code, int):
+                provider_status = status_code
+                break
+
+        logger.error(
+            "Equipment vision unavailable; error_type=%s cause_type=%s provider_status=%s gemini_key_configured=%s",
+            type(exc).__name__,
+            cause_type,
+            provider_status if provider_status is not None else "unknown",
+            bool(os.getenv("GEMINI_API_KEY")),
+        )
+
         raise HTTPException(
             status_code=503,
             detail="Equipment analysis service is unavailable.",
