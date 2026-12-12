@@ -346,17 +346,15 @@ def _create_gemini_client(api_key: str):
     """
     Create a Gemini client with bounded HTTP requests.
 
-    SDK automatic retries are disabled because this service
-    implements its own bounded retry and fallback sequence.
+    The SDK uses its default HTTP retry behavior.
+    The service also implements bounded model-level retry
+    and fallback handling.
     """
 
     return genai.Client(
         api_key=api_key,
         http_options=types.HttpOptions(
             timeout=GEMINI_REQUEST_TIMEOUT_MS,
-            retry_options=types.HttpRetryOptions(
-                attempts=1,
-            ),
         ),
     )
 
