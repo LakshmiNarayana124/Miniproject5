@@ -298,17 +298,17 @@ function AdminInvitePanel({ token }) {
                 : <><img src={addIcon} alt="" style={{ width: 16, height: 16, objectFit: 'contain', verticalAlign: 'middle', marginRight: 6 }} />Generate Admin Invite Token</>}
             </button>
 
-            {pendingList.length > 0 && (
+
               <button
                 className="um-btn um-btn--danger-ghost um-btn--sm"
                 onClick={revokeAll}
-                disabled={revoking}
+                disabled={revoking || pendingList.length === 0}
               >
                 {revoking
                   ? <span className="um-spinner" />
                   : <><img src={prohibitionIcon} alt="" className="um-action-icon" />Revoke All Pending</>}
               </button>
-            )}
+
           </div>
 
           {error && (
