@@ -53,6 +53,7 @@ from auth import (
 )
 
 from chatbot_api import router as chatbot_router
+from industry_network_api import router as industry_network_router, initialize_industry_network
 
 import database
 import obs_service
@@ -111,6 +112,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(chatbot_router)
+app.include_router(industry_network_router)
 
 
 # ============================================================
@@ -131,6 +133,14 @@ _brain_lock = threading.Lock()
 
 _assessment_lock = threading.Lock()
 _latest_assessments = {}
+
+# Non-critical web delivery cadence only. Physical sensor acquisition,
+# edge inference, device polling, and critical event handling are unchanged.
+RESOURCE_PROFILES = {
+    "light": {"status_stream_seconds": 10, "dashboard_poll_ms": 5000},
+    "medium": {"status_stream_seconds": 5, "dashboard_poll_ms": 3000},
+}
+_active_resource_profile = "light"
 
 try:
     SENSOR_STALE_SECONDS = max(
@@ -529,7 +539,14 @@ async def startup():
 
     _app_loop = asyncio.get_running_loop()
     database.initialize_database()
+    initialize_industry_network()
     initialize_auth_security()
+
+    global _active_resource_profile
+    saved_profile = database.get_machine_config("web_iot_resource_profile")
+    _active_resource_profile = (
+        saved_profile if saved_profile in RESOURCE_PROFILES else "light"
+    )
 
     print(
         "[startup] Authentication security storage ready"
@@ -1255,6 +1272,56 @@ async def get_all_sensors():
 
 
 # ============================================================
+# WEB / IOT DELIVERY RESOURCE PROFILE
+# ============================================================
+
+class ResourceProfileRequest(BaseModel):
+    profile: str = Field(pattern="^(light|medium)$")
+
+
+@app.get("/system/resource-profile")
+async def read_resource_profile(
+    current_user=Depends(get_current_user),
+):
+    return {
+        "profile": _active_resource_profile,
+        **RESOURCE_PROFILES[_active_resource_profile],
+        "scope": "web_delivery_only",
+        "critical_path_unchanged": True,
+    }
+
+
+@app.put("/system/resource-profile")
+async def update_resource_profile(
+    request: ResourceProfileRequest,
+    current_user=Depends(require_roles("ADMIN", "OPERATOR")),
+):
+    global _active_resource_profile
+    profile = request.profile
+    try:
+        database.set_machine_config(
+            "web_iot_resource_profile",
+            profile,
+            unit="profile",
+            description="Non-critical WebSocket status and HTTP fallback cadence; does not alter sensor acquisition or critical alerts.",
+        )
+    except Exception:
+        logger.exception("Could not persist Web/IoT resource profile")
+        raise HTTPException(
+            status_code=503,
+            detail="Resource profile could not be saved.",
+        )
+
+    _active_resource_profile = profile
+    return {
+        "profile": profile,
+        **RESOURCE_PROFILES[profile],
+        "scope": "web_delivery_only",
+        "critical_path_unchanged": True,
+    }
+
+
+# ============================================================
 # SENSOR WEBSOCKET
 # ============================================================
 
@@ -1488,7 +1555,9 @@ async def status_stream(websocket: WebSocket):
         )
 
         while True:
-            await asyncio.sleep(5)
+            await asyncio.sleep(
+                RESOURCE_PROFILES[_active_resource_profile]["status_stream_seconds"]
+            )
 
             await websocket.send_text(
                 json.dumps(

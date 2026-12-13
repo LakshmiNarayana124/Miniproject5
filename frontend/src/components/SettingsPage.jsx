@@ -8,6 +8,7 @@ const SETTINGS_SECTIONS = [
   { id: 'notifications', icon: '\u2667', label: 'Notifications' },
   { id: 'accessibility', icon: '\u25CE', label: 'Accessibility' },
   { id: 'workspace', icon: '\u25A6', label: 'Workspace' },
+  { id: 'iot', icon: 'IW', label: 'Web–IoT resource profile' },
   { id: 'privacy', icon: '\u25C6', label: 'Privacy & security' },
   { id: 'about', icon: 'IW', label: 'About IntelliWatch' },
 ]
@@ -21,14 +22,42 @@ const readPreference = (key, fallback) => {
   }
 }
 
-export default function SettingsPage() {
+const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/, '')
+
+export default function SettingsPage({ token, user }) {
   const lang = useLang()
+  const canManageResourceProfile = ['ADMIN', 'OPERATOR'].includes(user?.role)
   const [active, setActive] = useState('language')
   const [emailAlerts, setEmailAlerts] = useState(() => readPreference('iw_pref_email_alerts', false))
   const [inAppAlerts, setInAppAlerts] = useState(() => readPreference('iw_pref_in_app_alerts', true))
   const [fontScale, setFontScale] = useState(() => readPreference('iw_pref_font_scale', 'normal'))
   const [reducedMotion, setReducedMotion] = useState(() => readPreference('iw_pref_reduced_motion', false))
   const [savedMessage, setSavedMessage] = useState('')
+  const [resourceProfile, setResourceProfile] = useState('light')
+  const [resourceLoading, setResourceLoading] = useState(false)
+  const [resourceError, setResourceError] = useState('')
+
+  useEffect(() => {
+    if (!token) return
+    let cancelled = false
+    fetch(`${API_BASE}/system/resource-profile`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    })
+      .then(async response => {
+        if (!response.ok) throw new Error('Resource profile could not be loaded.')
+        return response.json()
+      })
+      .then(data => {
+        if (!cancelled && ['light', 'medium'].includes(data.profile)) {
+          setResourceProfile(data.profile)
+        }
+      })
+      .catch(error => {
+        if (!cancelled) setResourceError(error.message)
+      })
+    return () => { cancelled = true }
+  }, [token])
 
 
   useEffect(() => {
@@ -40,6 +69,31 @@ export default function SettingsPage() {
       root.classList.remove('iw-reduced-motion')
     }
   }, [fontScale, reducedMotion])
+
+  const saveResourceProfile = async (profile) => {
+    if (!token || resourceLoading) return
+    setResourceLoading(true)
+    setResourceError('')
+    try {
+      const response = await fetch(`${API_BASE}/system/resource-profile`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ profile }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.detail || 'Could not save resource profile.')
+      setResourceProfile(data.profile)
+      window.dispatchEvent(new CustomEvent('intelliwatch-resource-profile-updated'))
+      setSavedMessage('Web–IoT delivery profile saved.')
+    } catch (error) {
+      setResourceError(error.message || 'Could not save resource profile.')
+    } finally {
+      setResourceLoading(false)
+    }
+  }
 
   const update = (key, setter, value) => {
     setter(value)
@@ -140,6 +194,25 @@ export default function SettingsPage() {
                   <Detail label="Local preferences" value="Stored in this browser when storage is available" />
                 </div>
                 <p className="ps-dashboard-hint">This page does not expose password changes, token revocation or account deletion because those operations are not connected to this settings component.</p>
+              </>
+            )}
+
+            {active === 'iot' && (
+              <>
+                <div className="ps-dashboard-content-heading"><div><span className="ps-eyebrow">WEB / IOT DELIVERY</span><h2>Resource profile</h2></div></div>
+                <p className="ps-dashboard-intro">Choose how frequently IntelliWatch refreshes non-critical status updates and uses HTTP fallback polling. Light reduces web-delivery traffic; Medium retains the current delivery cadence.</p>
+                <div className="iw-resource-profile-grid">
+                  <button type="button" className={`iw-resource-profile${resourceProfile === 'light' ? ' is-selected' : ''}`} onClick={() => saveResourceProfile('light')} disabled={resourceLoading || !token || !canManageResourceProfile} aria-pressed={resourceProfile === 'light'}>
+                    <strong>Light</strong><span>Lower non-critical delivery overhead</span><small>Status refresh: 10 seconds · Fallback: 5 seconds</small>
+                  </button>
+                  <button type="button" className={`iw-resource-profile${resourceProfile === 'medium' ? ' is-selected' : ''}`} onClick={() => saveResourceProfile('medium')} disabled={resourceLoading || !token || !canManageResourceProfile} aria-pressed={resourceProfile === 'medium'}>
+                    <strong>Medium</strong><span>More responsive status updates</span><small>Status refresh: 5 seconds · Fallback: 3 seconds</small>
+                  </button>
+                </div>
+                <p className="ps-dashboard-intro">Safety boundary: this setting does not change physical sensor sampling, edge inference, device polling, safety thresholds, control signals or critical-event handling. It is a Web–IoT delivery profile, not a certified Raspberry Pi performance governor.</p>
+                {resourceError && <p className="iw-resource-error" role="alert">{resourceError}</p>}
+                {!canManageResourceProfile && <p className="ps-dashboard-intro">Your role has read-only access to this setting. Contact an administrator or operator to change it.</p>}
+                {resourceLoading && <p role="status">Saving resource profile…</p>}
               </>
             )}
 

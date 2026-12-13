@@ -999,3 +999,12 @@ html.iw-reduced-motion *, html.iw-reduced-motion *::before, html.iw-reduced-moti
         gap: 10px;
     }
 }
+
+/* Web / IoT delivery profile */
+.iw-resource-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:20px 0}
+.iw-resource-profile{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;padding:18px;border:1px solid var(--border,#cbd5e1);border-radius:12px;background:var(--bg-card,#fff);color:var(--text,#172033);cursor:pointer}
+.iw-resource-profile strong{font-size:17px}
+.iw-resource-profile span,.iw-resource-profile small{color:var(--text-muted,#64748b);line-height:1.5}
+.iw-resource-profile.is-selected{border:2px solid #0891b2;background:rgba(8,145,178,.07)}
+.iw-resource-profile:disabled{opacity:.6;cursor:not-allowed}
+@media(max-width:640px){.iw-resource-profile-grid{grid-template-columns:1fr}}

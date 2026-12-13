@@ -3010,6 +3010,7 @@ async def create_admin_invite(current_admin=Depends(admin_access)):
         "success": True,
         "admin_invite_token": token,
         "expires_in_hours": 24,
+        "expires_at": expires_at.isoformat(),
         "instructions": (
             "Share this token securely. It can be used once "
             "within 24 hours at POST /auth/register-admin."

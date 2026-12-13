@@ -178,6 +178,8 @@ function AdminInvitePanel({ token }) {
   const lang = useLang()
 
   const [inviteToken, setInviteToken] = useState('')
+  const [inviteExpiresAt, setInviteExpiresAt] = useState('')
+  const [clockNow, setClockNow] = useState(Date.now())
   const [pendingList, setPendingList] = useState([])
   const [generating, setGenerating] = useState(false)
   const [revoking, setRevoking] = useState(false)
@@ -202,9 +204,21 @@ function AdminInvitePanel({ token }) {
     if (open) loadPending()
   }, [open, loadPending])
 
+  useEffect(() => {
+    const timer = setInterval(() => setClockNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const expiryTime = inviteExpiresAt ? new Date(inviteExpiresAt).getTime() : 0
+  const remainingSeconds = inviteExpiresAt
+    ? Math.max(0, Math.ceil((expiryTime - clockNow) / 1000))
+    : 0
+  const remainingText = `${Math.floor(remainingSeconds / 3600)}h ${Math.floor((remainingSeconds % 3600) / 60)}m ${remainingSeconds % 60}s`
+
   async function generateInvite() {
     setError('')
     setInviteToken('')
+    setInviteExpiresAt('')
     setGenerating(true)
 
     try {
@@ -222,6 +236,7 @@ function AdminInvitePanel({ token }) {
       }
 
       setInviteToken(d.admin_invite_token)
+      setInviteExpiresAt(d.expires_at || '')
       await loadPending()
     } catch {
       setError(t('um_err_network', lang))
@@ -231,21 +246,30 @@ function AdminInvitePanel({ token }) {
   }
 
   async function revokeAll() {
+    if (revoking) return
+    if (pendingList.length === 0) {
+      setError('No pending invite requests to revoke.')
+      return
+    }
+    setError('')
     setRevoking(true)
-
     try {
       const r = await fetch(`${API}/auth/admin-invite`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       })
-
       if (r.ok) {
         setPendingList([])
         setInviteToken('')
+      } else {
+        const d = await r.json().catch(() => ({}))
+        setError(d.detail || 'Unable to revoke pending invites.')
       }
-    } catch {}
-
-    setRevoking(false)
+    } catch {
+      setError(t('um_err_network', lang))
+    } finally {
+      setRevoking(false)
+    }
   }
 
   function copy() {
@@ -299,7 +323,7 @@ function AdminInvitePanel({ token }) {
             </button>
 
 
-            {pendingList.length > 0 && (
+              {pendingList.length > 0 && (
               <button
                 className="um-btn um-btn--danger-ghost um-btn--sm"
                 onClick={revokeAll}
@@ -309,7 +333,7 @@ function AdminInvitePanel({ token }) {
                   ? <span className="um-spinner" />
                   : <><img src={prohibitionIcon} alt="" className="um-action-icon" />Revoke All Pending</>}
               </button>
-            )}
+              )}
 
           </div>
 
@@ -327,7 +351,9 @@ function AdminInvitePanel({ token }) {
                 </span>
 
                 <span className="um-token-expiry">
-                  Expires in 24 hours &bull; single use
+                  {inviteExpiresAt
+                    ? <>Expires: {new Date(inviteExpiresAt).toLocaleString()} &bull; {remainingText} remaining &bull; single use</>
+                    : 'Expiry timestamp unavailable'}
                 </span>
               </div>
 

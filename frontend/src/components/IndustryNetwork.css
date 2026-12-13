@@ -1,0 +1,57 @@
+.industry-network-page{max-width:1440px;margin:0 auto;padding:32px 28px 64px;color:var(--text,#172033)}
+.industry-network-hero{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;padding:28px 30px;border:1px solid var(--border,#d9e2ec);border-radius:18px;background:linear-gradient(125deg,rgba(8,145,178,.12),rgba(30,64,175,.06))}
+.industry-network-eyebrow{display:block;font-size:11px;font-weight:800;letter-spacing:.13em;color:#0891b2}
+.industry-network-hero h1{font-size:clamp(28px,4vw,42px);margin:9px 0}
+.industry-network-hero p,.industry-network-notice,.industry-network-trust span{color:var(--text-muted,#64748b);line-height:1.6}
+.industry-network-trust{max-width:300px;padding:16px;border:1px solid var(--border,#d9e2ec);border-radius:12px;background:var(--bg-card,#fff)}
+.industry-network-trust strong,.industry-network-trust span{display:block}
+.industry-network-trust span{font-size:12px;margin-top:5px}
+.industry-network-notice{margin:18px 0;padding:13px 16px;border-left:3px solid #d69e2e;background:rgba(214,158,46,.08);font-size:13px}
+.industry-network-layout{display:grid;grid-template-columns:minmax(280px,.82fr) minmax(0,1.5fr);gap:22px;align-items:start}
+.industry-network-compose,.industry-network-feed{min-width:0}
+.industry-network-compose{padding:22px;border:1px solid var(--border,#d9e2ec);border-radius:16px;background:var(--bg-card,#fff)}
+.industry-network-section-heading h2{font-size:21px;margin:6px 0 18px}
+.industry-network-compose form,.industry-network-compose label{display:flex;flex-direction:column;gap:7px}
+.industry-network-compose form{gap:14px}
+.industry-network-compose label{font-size:13px;font-weight:650}
+.industry-network-compose input,.industry-network-compose select,.industry-network-compose textarea,.industry-topic-reply-form input{width:100%;box-sizing:border-box;border:1px solid var(--border,#cbd5e1);border-radius:9px;padding:11px 12px;background:var(--bg,#fff);color:var(--text,#172033);font:inherit}
+.industry-network-compose textarea{resize:vertical}
+.industry-network-compose button,.industry-topic-reply-form button,.industry-topic-actions button,.industry-network-refresh{border:0;border-radius:9px;padding:10px 14px;background:#087e9b;color:white;font-weight:700;cursor:pointer}
+.industry-network-compose button:disabled,.industry-topic-reply-form button:disabled,.industry-network-refresh:disabled{opacity:.55;cursor:not-allowed}
+.industry-topic-card,.industry-network-empty{padding:20px;margin-bottom:14px;border:1px solid var(--border,#d9e2ec);border-radius:15px;background:var(--bg-card,#fff)}
+.industry-topic-meta,.industry-topic-author,.industry-topic-actions{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.industry-topic-meta{font-size:11px;color:var(--text-muted,#64748b)}
+.industry-topic-meta span{color:#087e9b;font-weight:800}
+.industry-topic-card h3{font-size:19px;margin:12px 0}
+.industry-topic-body,.industry-topic-reply p{white-space:pre-wrap;line-height:1.65;overflow-wrap:anywhere}
+.industry-topic-author{font-size:12px;color:var(--text-muted,#64748b);padding-top:12px;border-top:1px solid var(--border,#e2e8f0)}
+.industry-topic-replies{margin-top:18px;padding-top:14px;border-top:1px solid var(--border,#e2e8f0)}
+.industry-topic-reply{margin-top:12px;padding:12px;border-radius:10px;background:var(--bg,#f8fafc)}
+.industry-topic-reply strong{font-size:12px}
+.industry-topic-reply p{margin:6px 0 0;font-size:13px}
+.industry-topic-reply-form{display:flex;gap:8px;margin-top:12px}
+.industry-topic-actions{justify-content:flex-start;margin-top:14px}
+.industry-topic-actions button{font-size:12px;padding:7px 10px}
+.industry-topic-actions .industry-topic-report{background:transparent;color:var(--text-muted,#64748b);border:1px solid var(--border,#cbd5e1)}
+.industry-network-success{color:#047857}.industry-network-error,.iw-resource-error{color:#b91c1c}
+.industry-network-empty{padding:28px;text-align:center}
+.industry-network-empty p{color:var(--text-muted,#64748b)}
+.industry-network-refresh{margin-top:6px}
+@media(max-width:850px){.industry-network-layout{grid-template-columns:1fr}.industry-network-hero{align-items:flex-start;flex-direction:column}.industry-network-trust{max-width:none;width:100%;box-sizing:border-box}}
+@media(max-width:520px){.industry-network-page{padding:18px 12px 40px}.industry-network-hero{padding:20px}.industry-network-compose{padding:16px}.industry-topic-card{padding:15px}.industry-topic-reply-form{flex-direction:column}}
+
+.industry-moderation-panel{margin:14px 0 18px;padding:16px;border:1px solid #d69e2e;border-radius:12px;background:rgba(214,158,46,.07)}
+.industry-moderation-panel h3{margin:0 0 12px;font-size:15px}
+.industry-moderation-report{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--border,#e2e8f0)}
+.industry-moderation-report p{margin:5px 0;font-size:13px}.industry-moderation-report small{color:var(--text-muted,#64748b)}
+.industry-moderation-report button{margin:3px;border:1px solid var(--border,#cbd5e1);border-radius:7px;padding:6px 9px;background:var(--bg-card,#fff);color:var(--text,#172033);cursor:pointer}
+@media(max-width:520px){.industry-moderation-report{flex-direction:column}}
+
+.industry-community-standards{padding:13px 14px;border:1px solid var(--border,#d9e2ec);border-left:3px solid #d69e2e;border-radius:9px;background:rgba(214,158,46,.07);color:var(--text-muted,#64748b);font-size:12px;line-height:1.6}.industry-community-standards strong{display:block;margin-bottom:5px;color:var(--text,#172033);font-size:13px}.industry-community-standards p{margin:0}
+.industry-moderation-buttons{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.industry-topic-reply-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.industry-inline-report{border:0;background:transparent;color:var(--text-muted,#64748b);font-size:11px;text-decoration:underline;cursor:pointer}
+.industry-topic-reply .industry-topic-actions{margin-top:8px}
+.industry-topic-reply .industry-topic-actions button{font-size:11px}
+.industry-moderation-panel{min-width:0}
+.industry-moderation-report>div:first-child{min-width:0;overflow-wrap:anywhere}

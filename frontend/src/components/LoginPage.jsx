@@ -28,6 +28,7 @@ function isBrowserOnline() {
 
 const LOGIN_ICON_MAP = {
   user: "user.png",
+  success: "mark.png",
   name: "user.png",
   lock: "reset-password.png",
   key: "password.png",
@@ -392,7 +393,7 @@ function AdminApplicationModal({ onClose }) {
 
         {success ? (
           <div className="modal-success">
-            <span className="modal-success-icon">✓</span>
+            <span className="modal-success-icon"><LoginPngIcon name="success" size={28} /></span>
             <p>Your administrator application has been submitted.</p>
             <p className="modal-success-sub">
               Your application is awaiting approval from an existing administrator.
@@ -452,6 +453,7 @@ function AdminRegisterModal({ onClose, onDone }) {
   })
 
   const [showPw, setShowPw] = useState(false)
+  const [showConfirmPw, setShowConfirmPw] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(null)
@@ -520,7 +522,7 @@ function AdminRegisterModal({ onClose, onDone }) {
 
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay">
       <div className="modal-box" onClick={e => e.stopPropagation()}>
         <div className="modal-header">
           <span className="modal-title">Admin Registration</span>
@@ -537,7 +539,7 @@ function AdminRegisterModal({ onClose, onDone }) {
 
         {success ? (
           <div className="modal-success">
-            <span className="modal-success-icon">✅</span>
+            <span className="modal-success-icon"><LoginPngIcon name="success" size={28} /></span>
 
             <p>
               Administrator account created by <strong>{success}</strong>.
@@ -654,7 +656,7 @@ function AdminRegisterModal({ onClose, onDone }) {
                 <input
                   id="ar-pw2"
                   className="login-input"
-                  type={showPw ? 'text' : 'password'}
+                  type={showConfirmPw ? 'text' : 'password'}
                   placeholder="Re-enter your password"
                   value={form.confirmPw}
                   onChange={e =>
@@ -663,6 +665,14 @@ function AdminRegisterModal({ onClose, onDone }) {
                   autoComplete="new-password"
                   disabled={loading}
                 />
+                <button
+                  type="button"
+                  className="login-eye-btn"
+                  onClick={() => setShowConfirmPw(v => !v)}
+                  aria-label={showConfirmPw ? 'Hide confirm password' : 'Show confirm password'}
+                >
+                  <PasswordVisibilityIcon visible={showConfirmPw} />
+                </button>
               </div>
 
               {form.confirmPw && form.password !== form.confirmPw && (
@@ -851,7 +861,7 @@ function ForgotModal({ onClose }) {
 
         {done ? (
           <div className="modal-success">
-            <span className="modal-success-icon">✅</span>
+            <span className="modal-success-icon"><LoginPngIcon name="success" size={28} /></span>
             <p>Your password has been updated successfully.</p>
 
             <button
@@ -1702,12 +1712,8 @@ export default function LoginPage({ onLogin }) {
       if (!cancelled) {
         setAvailability(result)
 
-        if (!result.onlineMode) {
-          setModal(null)
-
-          if (result.registrationEnabled === false) {
-            setView('login')
-          }
+        if (result.backendAvailable && result.registrationEnabled === false) {
+          setView('login')
         }
       }
     }

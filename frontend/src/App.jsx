@@ -41,6 +41,7 @@ const UserManagement = lazy(() => import('./components/UserManagement'))
 const EquipmentVision = lazy(() => import('./components/VisionEquipment'))
 const ProfilePage = lazy(() => import('./components/ProfilePage'))
 const SettingsPage = lazy(() => import('./components/SettingsPage'))
+const IndustryNetwork = lazy(() => import('./components/IndustryNetwork'))
 
 import { t } from './i18n'
 import useLang from './useLang'
@@ -1163,6 +1164,11 @@ export default function App() {
           />
 
 
+          <Route
+            path="/industry-network"
+            element={<IndustryNetwork token={token} user={user} />}
+          />
+
           {/* PROFILE */}
           <Route
             path="/profile"
@@ -1183,7 +1189,7 @@ export default function App() {
           <Route
             path="/settings"
             element={
-              <SettingsPage />
+              <SettingsPage token={token} user={user} />
             }
           />
           {/* ----------------------------------------

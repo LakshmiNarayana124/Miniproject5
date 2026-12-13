@@ -334,6 +334,7 @@ export default function useSensorData(
 
   const wsRef = useRef(null)
   const pollRef = useRef(null)
+  const pollProfileRequestRef = useRef(0)
   const retryRef = useRef(null)
 
   const retryCount = useRef(0)
@@ -501,6 +502,7 @@ export default function useSensorData(
   // ==================================================
 
   const stopPolling = useCallback(() => {
+    pollProfileRequestRef.current += 1
     if (pollRef.current) {
       clearInterval(pollRef.current)
       pollRef.current = null
@@ -556,6 +558,7 @@ export default function useSensorData(
     if (pollRef.current) return
 
     setConnectionStatus('polling')
+    const profileRequestId = ++pollProfileRequestRef.current
 
     const poll = async () => {
       if (pollingInProgress.current) return
@@ -604,12 +607,46 @@ export default function useSensorData(
 
     poll()
 
-    pollRef.current = setInterval(
-      poll,
-      CHART_INTERVAL_MS
-    )
+    // Match the authenticated Web/IoT delivery profile when HTTP
+    // fallback is active. This only changes dashboard polling cadence.
+    void (async () => {
+      let intervalMs = CHART_INTERVAL_MS
+      try {
+        const profileResponse = await fetch(
+          `${API_BASE}/system/resource-profile`,
+          {
+            headers: { Authorization: `Bearer ${token}` },
+            cache: 'no-store',
+          }
+        )
+        if (profileResponse.ok) {
+          const profile = await profileResponse.json()
+          if (Number.isFinite(Number(profile.dashboard_poll_ms))) {
+            intervalMs = Math.max(3000, Math.min(10000, Number(profile.dashboard_poll_ms)))
+          }
+        }
+      } catch {
+        // Keep the existing safe default if profile lookup is unavailable.
+      }
+
+      if (profileRequestId !== pollProfileRequestRef.current) return
+      if (pollRef.current) clearInterval(pollRef.current)
+      pollRef.current = setInterval(poll, intervalMs)
+    })()
   }, [token, processPayload])
 
+  useEffect(() => {
+    const handleResourceProfileUpdated = () => {
+      if (!pollRef.current) return
+      stopPolling()
+      startPolling()
+    }
+
+    window.addEventListener('intelliwatch-resource-profile-updated', handleResourceProfileUpdated)
+    return () => {
+      window.removeEventListener('intelliwatch-resource-profile-updated', handleResourceProfileUpdated)
+    }
+  }, [startPolling, stopPolling])
 
   // ==================================================
   // WEBSOCKET CONNECTION

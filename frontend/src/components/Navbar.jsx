@@ -266,6 +266,14 @@ export default function Navbar({
           <UiIcon icon="explorer" className="nav-png-icon" /> {t('nav_explorer', lang)}
         </NavLink>
 
+        <NavLink
+          to="/industry-network"
+          className={navLinkClass}
+          onClick={closeMobileMenu}
+        >
+          <img src="/icons/ui/support.png" alt="" className="nav-png-icon" /> Industry Network
+        </NavLink>
+
         {/* Equipment Vision */}
 
         <NavLink
