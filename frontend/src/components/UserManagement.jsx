@@ -3,6 +3,10 @@ import userManagementIcon from '../assets/user-management.png'
 import addUserIcon from '../assets/add-user.png'
 import invitationIcon from '../assets/invitation.png'
 import addIcon from '../assets/add.png'
+import keyIcon from '../assets/key.png'
+import prohibitionIcon from '../assets/prohibition.png'
+import complainIcon from '../assets/complain.png'
+import copyIcon from '../assets/copy.png'
 import { t } from '../i18n'
 import useLang from '../useLang'
 import './UserManagement.css'
@@ -302,7 +306,7 @@ function AdminInvitePanel({ token }) {
               >
                 {revoking
                   ? <span className="um-spinner" />
-                  : '&#x1F6AB; Revoke All Pending'}
+                  : <><img src={prohibitionIcon} alt="" className="um-action-icon" />Revoke All Pending</>}
               </button>
             )}
           </div>
@@ -317,7 +321,7 @@ function AdminInvitePanel({ token }) {
             <div className="um-token-box">
               <div className="um-token-header">
                 <span className="um-token-label">
-                  &#x1F511; One-Time Admin Invite Token
+                  <img src={keyIcon} alt="" className="um-action-icon" /> One-Time Admin Invite Token
                 </span>
 
                 <span className="um-token-expiry">
@@ -332,12 +336,12 @@ function AdminInvitePanel({ token }) {
                   className="um-btn um-btn--sm um-btn--ghost"
                   onClick={copy}
                 >
-                  {copied ? '&#x2705; Copied' : '&#x1F4CB; Copy'}
+                  {copied ? 'Copied' : <><img src={copyIcon} alt='' className='um-action-icon' />Copy</>}
                 </button>
               </div>
 
               <p className="um-token-instruction">
-                &#x26A0;&#xFE0F; This token is shown <strong>only once</strong>.
+                <img src={complainIcon} alt="" className="um-action-icon" /> This token is shown <strong>only once</strong>.
                 Copy and share it immediately.
                 The recipient opens the login page, chooses <strong>Admin Mode</strong>,
                 then clicks <strong>Register as Admin (Invite Required)</strong>.
