@@ -441,11 +441,11 @@
 
 /* ── Promote button ──────────────────────────────────────────────────────── */
 .um-btn--promote {
-  background: rgba(124,58,237,0.12);
-  border-color: rgba(124,58,237,0.4);
+  background: rgba(8,145,178,0.12);
+  border-color: rgba(8,145,178,0.4);
   color: #38bdf8;
 }
-.um-btn--promote:hover:not(:disabled) { background: rgba(124,58,237,0.22); }
+.um-btn--promote:hover:not(:disabled) { background: rgba(8,145,178,0.22); }
 
 /* ── Admin invite panel ──────────────────────────────────────────────────── */
 .um-invite-panel {
@@ -489,7 +489,8 @@
   border-radius: 10px; padding: 14px; margin-bottom: 14px;
 }
 .um-token-header  { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 6px; }
-.um-token-label   { font-size: 12px; font-weight: 700; color: #7dd3fc; }
+.um-token-label   { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #7dd3fc; }
+
 .um-token-expiry  { font-size: 10px; color: #64748b; }
 
 .um-token-value-row {
@@ -689,4 +690,24 @@
     min-width: 0;
     flex: 1 1 42%;
   }
+}
+
+
+/* User Management PNG action icons */
+.um-action-icon {
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+.um-token-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.um-token-instruction .um-action-icon {
+    vertical-align: middle;
+    margin-right: 6px;
 }

@@ -108,12 +108,12 @@
 
 .login-eye {
   font-size:34px;
-  filter: drop-shadow(0 0 12px rgba(170,59,255,.7));
+  filter: drop-shadow(0 0 12px rgba(34,211,238,.65));
   animation: eyeGlow 2.5s ease-in-out infinite alternate;
 }
 @keyframes eyeGlow {
-  from { filter:drop-shadow(0 0 8px rgba(170,59,255,.5)); }
-  to   { filter:drop-shadow(0 0 20px rgba(170,59,255,.9)); }
+  from { filter:drop-shadow(0 0 8px rgba(34,211,238,.4)); }
+  to   { filter:drop-shadow(0 0 20px rgba(34,211,238,.8)); }
 }
 .login-title   { font-size:22px;font-weight:800;color:#e8eaf2;letter-spacing:-.4px;line-height:1.1;margin:0; }
 .login-sub     { font-size:11px;color:#4a5070;margin:2px 0 0; }
