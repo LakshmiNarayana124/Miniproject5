@@ -222,7 +222,7 @@ function AdminInvitePanel({ token }) {
       }
 
       setInviteToken(d.admin_invite_token)
-      loadPending()
+      await loadPending()
     } catch {
       setError(t('um_err_network', lang))
     }
@@ -299,6 +299,7 @@ function AdminInvitePanel({ token }) {
             </button>
 
 
+            {pendingList.length > 0 && (
               <button
                 className="um-btn um-btn--danger-ghost um-btn--sm"
                 onClick={revokeAll}
@@ -308,6 +309,7 @@ function AdminInvitePanel({ token }) {
                   ? <span className="um-spinner" />
                   : <><img src={prohibitionIcon} alt="" className="um-action-icon" />Revoke All Pending</>}
               </button>
+            )}
 
           </div>
 
